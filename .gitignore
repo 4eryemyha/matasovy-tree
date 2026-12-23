@@ -1,0 +1,6 @@
+.openai/
+public/
+dist/data.js
+dist/seed.js
+.env*
+node_modules/

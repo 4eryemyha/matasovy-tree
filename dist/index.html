@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="UTF-8"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f7f2"><title>Семейное древо</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<div class="brand"><svg id="seal" viewBox="0 0 64 64" aria-hidden="true"></svg><strong id="surname">Семейный архив</strong></div>
+<nav aria-label="Разделы">
+<button id="treeTab" class="active" data-go="tree"><i data-i="tree"></i>Древо</button>
+<button data-go="people"><i data-i="people"></i>Люди</button>
+<button data-go="history"><i data-i="book"></i>Хроника</button>
+</nav>
+<div class="actions">
+<button class="round" data-go="search" aria-label="Найти человека" title="Поиск по дереву (Ctrl + K)"><i data-i="search"></i></button>
+</div></header>
+<main>
+<div class="tapestry" id="illustration" aria-hidden="true"></div>
+<div class="intro">
+<div><h1>Семейное древо</h1><button id="count" data-go="stats" aria-live="polite"></button></div>
+<div id="branches" hidden><button data-group-view="direct"><i></i>Прямая линия <b id="directCount"></b></button><button data-group-view="other"><i></i>Другие ветви <b id="otherCount"></b></button></div>
+<div class="path-tools">
+<div class="key" aria-hidden="true"><span><i data-i="heart"></i>Пара</span><span><i data-i="tree"></i>Дети</span></div>
+<button id="pathToggle" class="secondary" data-go="path" aria-pressed="false"><i data-i="branch"></i><span>Путь родства</span></button>
+</div>
+</div>
+<div id="lineage" hidden aria-live="polite"></div>
+<div id="sky" tabindex="0" role="region" aria-label="Семейное древо. Передвигайте полотно мышью или стрелками. Масштаб меняют плюс и минус.">
+<div id="surface"><svg id="links" aria-hidden="true"></svg><div id="nodes"></div></div>
+</div>
+<div class="bottom">
+<div class="mode tools">
+<button data-mode="line">Предки <b id="lineCount"></b></button><button data-mode="all">Все ветви <b id="allCount"></b></button></div>
+<div class="tools zoom">
+<button data-go="minus" aria-label="Уменьшить"><i data-i="minus"></i></button>
+<button id="scale" data-go="one" aria-label="Масштаб 100 процентов">100%</button>
+<button data-go="plus" aria-label="Увеличить"><i data-i="plus"></i></button>
+<span></span><button data-go="fit" title="Показать дерево целиком" aria-label="Показать дерево целиком"><i data-i="fit"></i><b id="fitLabel">Обзор</b></button>
+<button data-go="focus" title="К главному человеку" aria-label="К главному человеку"><i data-i="target"></i></button></div>
+</div>
+</main>
+<dialog id="drawer" aria-labelledby="dtitle"></dialog>
+<div id="status" role="status"></div>
+<script src="data.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body></html>
