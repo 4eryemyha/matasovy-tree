@@ -1,5 +1,6 @@
 const vm=require('vm'),fs=require('fs'),assert=require('node:assert/strict');
 let html=fs.readFileSync('public/index.html','utf8');
+assert.equal(html,fs.readFileSync('docs/index.html','utf8'));
 assert(!/data-add=|data-edit=|data-go="add"|data-go="upload"|localStorage/.test(html));
 let src=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(t=>t[1]).join('\n');
 const make=()=>({dataset:{},children:[],append(){},insertAdjacentHTML(){},remove(){},lastElementChild:{},close(){},showModal(){},hidden:false,addEventListener(){},setAttribute(){},style:{setProperty(){}},clientWidth:1920,clientHeight:812,classList:{add(){},remove(){},toggle(){},contains(){return false}}});
@@ -14,7 +15,57 @@ let cnt=0; for(let p of db.people){
  profile(p.id);assert(!D.innerHTML.includes('data-edit'));dismiss();
 }
 showMode('all');for(let id of db.people.filter(p=>parents(p.id).some(i=>by(i).sex==='M')).map(p=>p.id)){
- const p=by(id);assert.equal(missingMiddle(p),'');assert(p.surname);
+ const p=by(id);
+ if(p.memorial&&!p.given){assert(p.label);assert(!p.surname);continue}
+ assert(p.given);assert(p.surname);
+ if(parents(id).some(i=>by(i).sex==='M'&&by(i).given))assert.equal(missingMiddle(p),'');
+}
+root=db.start;
+assert.equal(classify(root).related.size,db.people.length);
+const childrenSeen=new Set();
+for(const f of db.fams)for(const id of f.children){
+ assert(!childrenSeen.has(id),'Две родительские записи '+id);childrenSeen.add(id)
+}
+assert.equal(children('I37').length,9);
+assert.equal(children('I37').filter(i=>by(i).memorial).length,3);
+assert.equal(children('I43').length,2);
+assert.equal(children('I40').length,0);
+assert.equal(siblings('I11').length,2);
+assert.equal(by('I33').given,'Михаил Иванович');
+assert.equal(by('I34').birth,'11.06.1929');
+assert.equal(by('I35').birth,'15.09.1928');
+for(const w of [320,390,600,768,1920]){
+ sky.clientWidth=w;
+ for(const m of ['all','line']){
+  showMode(m);
+  assert.equal(pos(root).x,0);
+  assert.equal(pos('I4').x,-pos('I5').x);
+  const pts=Array.from(positions);
+  for(const [id,p] of pts){
+   assert(Number.isFinite(p.x)&&Number.isFinite(p.y));
+   for(const [other,q] of pts)if(other!==id)assert(Math.abs(q.x-p.x)>=cardW+32||Math.abs(q.y-p.y)>=p.h+32,id+' / '+other);
+   if(p.row<-1){
+    const path=routeTo(id);
+    assert(Math.sign(p.x)===Math.sign(pos(path[0].to).x),'Неверная сторона '+id);
+   }
+  }
+  const rails=links.filter(a=>a.c.length);
+  for(const a of rails){
+   for(const id of a.c)assert.equal(pos(id).row,a.row);
+   for(const id of a.p)assert.equal(pos(id).row,a.row-1);
+   for(const b of rails)if(a.row===b.row&&a.k!==b.k){
+    if(a.shelf===b.shelf)assert(a.right+12<b.left||b.right+12<a.left,'Пересечение семей '+a.p+' и '+b.p);
+    if(a.shelf&&!b.shelf)assert(b.x<a.left-cardW/2||b.x>a.right+cardW/2);
+   }
+   for(const [id,p] of pts)if(!a.p.includes(id)&&!a.c.includes(id)){
+    if(Math.abs(p.y-a.rail)<p.h/2+6)assert(p.x+cardW/2<a.left||p.x-cardW/2>a.right);
+    if(p.y>a.from&&p.y<a.rail)assert(Math.abs(p.x-a.x)>cardW/2+6);
+   }
+  }
+  if(m==='all'){
+   fit(false);assert((bb.x2-bb.x1)*z<=w);
+  }
+ }
 }
 console.log('routes',cnt,db.people.length,db.fams.length);
 `,env);

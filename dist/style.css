@@ -137,17 +137,19 @@ main:has(#lineage:not([hidden])) .key{visibility:hidden}
 #sky.choose .person:not(.root){cursor:crosshair}
 #sky.choose .nodeadd,#sky.choose .peers{display:none}
 .node,.knot{transition:opacity .15s ease}
-.wire,.halo{stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;fill:none;vector-effect:non-scaling-stroke}
-.halo{stroke:var(--stage);stroke-width:6.5}
+.wire,.halo{stroke:currentColor;stroke-width:var(--wire-width);stroke-linecap:round;stroke-linejoin:round;fill:none}
+.halo{stroke:var(--stage);stroke-width:var(--halo-width)}
 .whole .knot{opacity:.94}
 #sky.lit .knot:not(.lit-group){opacity:.14}
 #sky.lit .node:not(.lit-person){opacity:.36}
 #sky.lit .lit-person .person{border-color:#468465;box-shadow:0 0 0 2px #43875827,0 8px 18px #3a462712}
 #sky.lit .lit-person .person:hover,#sky.lit .lit-person.endpoint .person{border-color:#ae793d;box-shadow:0 0 0 3px #be864965,0 6px 16px #775e4221}
-.lit-group .wire,#traced .wire{stroke-width:3}
+.lit-group .wire,#traced .wire{stroke-width:var(--trace-width)}
 #traced{color:#187050}
-.tiny .wire{stroke-width:1.2}.tiny .halo{stroke-width:3.2px}
-.tiny #traced .wire,.tiny .lit-group .wire{stroke-width:2.1}
+.portrait.memorial{--cameo:#ebeee1;color:#54735b}
+#nodes .remembrance .person:not(.root){background:#fbfcf4;border-color:#bbc9b8;border-style:solid}
+#nodes .remembrance .txt small{font-style:italic;color:#536851}
+#nodes .remembrance .root small{color:inherit}
 #sky.grab .person:hover{transform:none}
 main:has(.whole) .sprig{opacity:.23}
 @media(min-width:781px){main:has(#lineage:not([hidden])) .intro h1{font-size:1.65rem}}
@@ -240,9 +242,6 @@ main:has(.whole) .sprig{opacity:.23}
 #sky.initials .node.direct .person{background:#e2eee2;color:#234936;border-color:#7f9d83}
 #sky.initials .person{border-radius:27px}
 #sky.initials .knot g{opacity:0}
-#sky.initials .knot .wire{stroke-width:1.1}
-#sky.initials .knot.lit-group .wire{stroke-width:1.8}
-#sky.initials .halo{stroke-width:2}
 @media(prefers-reduced-motion:reduce){#sky #nodes .txt,#sky .mono{transition:none}}
 
 #nodes .missing{font:italic .86rem/1.2 var(--sans);color:var(--muted);opacity:var(--details,1)}
@@ -267,8 +266,6 @@ main:has(#lineage:not([hidden])) .hypothesisCount{display:none}
 #sky.family-view #nodes .node.inferred .person{border-style:dashed;box-shadow:none;outline:3px dashed var(--branch);outline-offset:-3px}
 #sky.family-view #nodes .node .person.root{background:var(--letter);color:white;box-shadow:0 0 0 5px var(--bar),0 0 0 10px var(--branch)}
 #sky.family-view .knot{color:var(--branch)!important}
-#sky.family-view .knot .wire{stroke-width:1.55}
-#sky.family-view .knot.lit-group .wire{stroke-width:2.5}
 #sky.family-view .node .portrait{opacity:0}
 #sky.family-view #nodes .assumed{top:0;right:1px}
 #sky.initials .mono{opacity:1}
