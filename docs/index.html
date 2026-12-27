@@ -500,13 +500,14 @@ function layout(){
   const [a,b]=u.members;
   const start=ordered.length;
   ascend(a,row-1);
-  for(const q of sibs(a))collateral(q,row,-1,side>0);
+  for(const q of sibs(a))collateral(q,row,-1,side>0||sibs(a).length>3);
   put(u,row);
   if(b){
-   for(const q of sibs(b))collateral(q,row,1,side<0);
+   for(const q of sibs(b))collateral(q,row,1,side<0||sibs(b).length>3);
    ascend(b,row-1);
    forks.push({u,around:ordered.slice(start).filter(q=>q!==u&&q.row<row)});
   }
+  u.branch=ordered.slice(start);
  }
  const brothers=sibs(home),split=Math.floor(brothers.length/2);
  for(const q of brothers.slice(0,split))collateral(q,0,-1);
@@ -611,6 +612,41 @@ function layout(){
    const dl=-span-left.x,dr=span-right.x;
    for(const u of forward)if(u.row<0)u.x+=dr;
    for(const u of back)if(u.row<0)u.x+=dl;
+  }
+ }
+ // Centre the parent stem on the outermost children. Move the entire
+ // upper branch with it, keeping every clearance across its boundary.
+ const stems=data.filter(f=>f.c.length>1&&f.p.length).sort((a,b)=>b.row-a.row);
+ const movable=stems.map(f=>({f,u:of.get(f.p[0])}))
+  .filter(({u})=>u!==anchor&&u!==self&&u.row<-1)
+  .map(({u,f})=>({f,group:new Set(u.branch||[u])}));
+ // A neighbouring branch can release room on the next sweep.
+ for(let pass=0;pass<=movable.length;pass++){
+  let changed=false;
+  for(const {f,group} of movable){
+   let dx=mid(f.c.map(x))-mean(f.p.map(x));
+   for(const v of group){
+    for(const [a,d] of v.before)if(!group.has(a))dx=Math.max(dx,a.x+d-v.x);
+    for(const [b,d] of v.after)if(!group.has(b))dx=Math.min(dx,b.x-d-v.x);
+   }
+   if(Math.abs(dx)<.01)continue;
+   for(const v of group)v.x+=dx;
+   changed=true;
+  }
+  if(!changed)break;
+ }
+ // When the parent is pinned by another branch, spread free siblings
+ // towards the open side without displacing a couple with descendants.
+ for(const {f} of movable){
+  const centre=mean(f.p.map(x)),xs=f.c.map(x),delta=centre-mid(xs);
+  if(Math.abs(delta)<.01)continue;
+  const list=delta>0?f.c.slice().reverse():f.c;
+  const fixed=x(list.at(-1)),step=2*(centre-fixed)/(list.length-1);
+  for(const [i,id] of list.entries()){
+   const v=of.get(id);
+   if(v.direct||v===self||v.members.some(k=>children(k).some(c=>vis.has(c))))break;
+   const aim=fixed+step*(list.length-1-i)-offset(id);
+   v.x=Math.max(floor(v),Math.min(ceiling(v),aim));
   }
  }
  positions.clear();

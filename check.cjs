@@ -62,6 +62,13 @@ for(const w of [320,390,600,768,1920]){
    }
   }
   const rails=links.filter(a=>a.c.length);
+  if(m==='all'){
+   for(const id of ['I34','I36','I37','I63']){
+    const rail=rails.find(a=>a.p.includes(id));
+    assert(Math.abs(rail.x-mid(rail.c.map(i=>pos(i).x)))<=.51,'Центр скобки '+id+' / '+w);
+   }
+   assert(pos('I36').x<pos('I34').x&&pos('I37').x>pos('I35').x);
+  }
   for(const a of rails){
    for(const id of a.c)assert.equal(pos(id).row,a.row);
    for(const id of a.p)assert.equal(pos(id).row,a.row-1);
