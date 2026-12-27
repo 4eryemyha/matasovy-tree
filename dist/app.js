@@ -11,7 +11,7 @@ const db=SEED;
 let root=db.start,mode='line',positions=new Map(),edges=[],tx=0,ty=0,z=1,bb,prev=null,toast;
 const fam=id=>db.fams.find(f=>f.children.includes(id)),parents=id=>fam(id)?.parents||[],siblings=id=>(fam(id)?.children||[]).filter(i=>i!==id),marriages=id=>db.fams.filter(f=>f.parents.includes(id)),mates=id=>ids(marriages(id).flatMap(f=>f.parents)).filter(i=>i!==id),children=id=>ids(marriages(id).flatMap(f=>f.children));
 const full=p=>p.label||[p.noGiven?'… '+p.given:p.given,p.surname].filter(Boolean).join(' ')||nick(p);
-function nick(p){if(p.label)return p.label;if(!p.given&&!p.surname){
+function nick(p){if(p.label)return p.label;if(p.noGiven)return [p.surname,p.caption].filter(Boolean).join(' · ');if(!p.given&&!p.surname){
  if(p.notes?.includes('Отец Дарьи'))return 'Отец Дарьи';
  if(p.notes?.includes('Мать Натальи'))return 'Мать Натальи';
  if(p.notes?.includes('Муж сестры'))return 'Муж сестры';
@@ -22,7 +22,13 @@ function life(p){
  const t=v=>v?(/^(ок\.|до |после |~)/.test(v)?'≈':'')+(year(v)||v):'';
  return [t(p.birth),t(p.death)].filter(Boolean).join(' – ')
 }
-function relatives(id){return [['Родители',parents(id)],['Братья и сёстры',siblings(id)],['Партнёры',mates(id)],['Дети',children(id)]]}
+const coParents=(id,other)=>marriages(id).some(f=>f.coParentsOnly&&f.parents.includes(other));
+function relatives(id){
+ const pair=mates(id);
+ return [['Родители',parents(id)],['Братья и сёстры',siblings(id)],
+  ['Партнёры',pair.filter(q=>!coParents(id,q))],
+  ['Предполагаемая связь по детям',pair.filter(q=>coParents(id,q))],['Дети',children(id)]]
+}
 function photoOK(value){
  return typeof value==='string'&&value.length<=180000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(value)
 }
@@ -56,7 +62,7 @@ function layout(){
  sky.style.setProperty('--card-w',cardW+'px');sky.style.setProperty('--card-h',cardH+'px');
  const pairStep=cardW+34,half=cardW/2,compact=cardW<240;
  const home=all&&vis.has(db.start)?db.start:root;
- const data=db.fams.map(f=>({p:f.parents.filter(i=>vis.has(i)),c:f.children.filter(i=>vis.has(i))})).filter(f=>f.p.length||f.c.length>1);
+ const data=db.fams.map(f=>({p:f.parents.filter(i=>vis.has(i)),c:f.children.filter(i=>vis.has(i)),coParentsOnly:f.coParentsOnly})).filter(f=>f.p.length||f.c.length>1);
  for(const id of vis)if(!of.has(id)){
   const members=[id],u={members,x:0,before:[],after:[]};
   for(const p of members){
@@ -226,6 +232,7 @@ function kindText(id){
  if(kin.up.has(id))return 'Прямая линия · Предок';
  if(kin.down.has(id))return 'Прямая линия · Потомок';
  if(!kin.related.has(id))return 'Связь пока не указана';
+ if(coParents(root,id))return 'Предполагаемая связь по детям';
  return mates(root).includes(id)?'Другая ветвь · Партнёр':'Другая ветвь'
 }
 function updateCounts(gens){
@@ -278,7 +285,7 @@ function familyPlural(value){
 }
 function collectBranches(){
  branchesById.clear();
- const hues=new Map([['матасовы',153],['пятковы',28],['чекаловы',210],['алимовы',185],['бабкины',348],['глазуновы',279],['скогоревы',325],['захаровы',45],['фалины',88],['чибисовы',234],['фомичёвы',307],['ивановы',16]]);
+ const hues=new Map([['матасовы',153],['пятковы',28],['чекаловы',210],['алимовы',185],['бабкины',348],['глазуновы',279],['сидоровы',117],['скогоревы',325],['захаровы',45],['фалины',88],['чибисовы',234],['фомичёвы',307],['ивановы',16]]);
  function branch(id,seen=new Set()){
   if(branchesById.has(id))return branchesById.get(id);
   if(seen.has(id))return '';
@@ -419,7 +426,7 @@ function refreshLabels(){
 }
 
 function cardText(p){
- const subtitle=[p.occupation,p.caption].filter(Boolean).join(" · "),years=p.memorial||dates(p);
+ const subtitle=[p.occupation,p.caption].filter(Boolean).join(" · "),years=[p.memorial?life(p):dates(p),p.memorial].filter(Boolean).join(' · ');
  const identity=zoomName(p)+(p.reconstructed?'<span class="approx" title="Имя восстановлено по семейным сведениям">≈</span>':'');
  return identity+(missingMiddle(p)?'<span class="missing">(отчество неизвестно)</span>':'')+(subtitle?'<span class="work">'+esc(subtitle)+'</span>':'')+(years?'<small>'+esc(years)+'</small>':'');
 
@@ -502,7 +509,8 @@ function branchGeometry(a,ports=null){
    let X=pos(id).x;
    d+='M'+(X+Math.sign(x-X)*cardW/2)+' '+y+'H'+x;
   }
-  marks+='<g transform="translate('+x+' '+y+')"><circle r="11.5" fill="var(--bar)" stroke="currentColor" stroke-opacity=".4"/>'+P(pathsHeart,.55,'var(--gold)','var(--gold)')+'</g>'
+  const marker=a.coParentsOnly?'<text y="4.5" text-anchor="middle" fill="currentColor" font-size="14">?</text>':P(pathsHeart,.55,'var(--gold)','var(--gold)');
+  marks+='<g transform="translate('+x+' '+y+')"><circle r="11.5" fill="var(--bar)" stroke="currentColor" stroke-opacity=".4"/>'+marker+'</g>'
  }
  if(!xs.length)return {d,marks};
  const taps=pa.length?[...xs,x]:xs;
@@ -553,6 +561,8 @@ function routeTo(id){
 function relation(s){
  const child=s.f.c.includes(s.to),startChild=s.f.c.includes(s.from);
  const sex=by(s.to).sex;
+ if(s.f.coParentsOnly&&!child&&!startChild)return 'Связь по детям';
+ if(startChild&&!child&&by(s.to).inferred)return 'Возможный отец';
  const label=child?(startChild?['Брат','Сестра','Брат или сестра']:['Сын','Дочь','Ребёнок']):
   (startChild?['Отец','Мать','Родитель']:['Партнёр','Партнёрша','Партнёр']);
  return label[sex==='M'?0:sex==='F'?1:2]
@@ -650,7 +660,7 @@ function draw(){
  const p=by(id),label=p.given?full(p):nick(p),peers=siblings(id).filter(i=>!positions.has(i)),active=id===root;
  const subtitle=[p.occupation,p.caption].filter(Boolean).join(" · "),years=dates(p),type=active?'focus':kin.direct.has(id)?'direct':'other';
  const text=cardText(p);
- const detail=[label,p.reconstructed,branchesById.get(id).legend||(branchesById.get(id).name?'Ветвь '+branchesById.get(id).name:'Ветвь не установлена'),missingMiddle(p),subtitle,p.memorial||years,p.inferred?'Предположение по отчеству':'',kindText(id)].filter(Boolean).join(', ');
+ const detail=[label,p.reconstructed,branchesById.get(id).legend||(branchesById.get(id).name?'Ветвь '+branchesById.get(id).name:'Ветвь не установлена'),missingMiddle(p),subtitle,years,p.memorial,p.inferred?'Предположение по отчеству':'',kindText(id)].filter(Boolean).join(', ');
  html+='<div data-id="'+id+'" class="node '+type+(p.inferred?' inferred':'')+(p.memorial?' remembrance':'')+(!p.given&&!p.surname?' unknown':'')+'" style="'+branchesById.get(id).style+';left:'+x+'px"><button class="person '+(p.sex==='F'?'f ':'')+(active?'root':'')+'" data-person="'+id+'" aria-label="'+esc(detail)+'" title="'+esc(detail)+'">'+avatar(p)+'<span class="txt">'+text+'</span>'+branchLabel(id)+(p.inferred?'<span class="assumed" aria-label="Предположение по отчеству">?</span>':'')+'</button>';
  if(peers.length)html+='<button class="peers" data-peers="'+id+'" title="Показать братьев и сестёр" aria-label="Братья и сёстры — '+esc(nick(p))+'">'+icon('people')+peers.length+'</button>';
  html+='</div>'
@@ -819,7 +829,7 @@ function people(){
 }
 function history(){
  const events=db.people.flatMap(p=>['birth','death'].map(k=>({p,k,d:year(p[k])}))).filter(a=>a.d);
- for(const f of db.fams)if(f.marriage)events.push({f,d:year(f.marriage)});
+ for(const f of db.fams)if(year(f.marriage))events.push({f,d:year(f.marriage)});
  const html=events.sort((a,b)=>a.d-b.d).map(({p,k,f})=>{
   if(f)return '<h3>Свадьба · '+esc(f.marriage)+'</h3>'+f.parents.map(i=>row(by(i))).join('');
   return '<h3>'+esc(p[k])+'</h3>'+row(p,k==='death'?'Уход из жизни':['Рождение',p.place].filter(Boolean).join(', '));

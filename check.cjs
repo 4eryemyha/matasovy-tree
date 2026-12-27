@@ -17,10 +17,22 @@ let cnt=0; for(let p of db.people){
 showMode('all');for(let id of db.people.filter(p=>parents(p.id).some(i=>by(i).sex==='M')).map(p=>p.id)){
  const p=by(id);
  if(p.memorial&&!p.given){assert(p.label);assert(!p.surname);continue}
- assert(p.given);assert(p.surname);
+ assert(p.given);
+ if(p.surnameUnknown){
+  assert.equal(p.surname,'');assert.equal(p.caption,'Фамилия неизвестна');
+  assert(fam(id).coParentsOnly);assert(parents(id).some(i=>by(i).inferred&&!by(i).surname));
+ }else assert(p.surname,'Фамилия '+id);
  if(parents(id).some(i=>by(i).sex==='M'&&by(i).given))assert.equal(missingMiddle(p),'');
 }
 root=db.start;
+assert.equal(by('I32').maiden,'Сидорова');
+assert(parents('I32').includes('I61')&&by('I61').inferred);
+assert.equal(by('I37').given,'Иван Иванович');
+assert(parents('I37').includes('I63'));
+assert.equal(by('I49').given,'Александра Ивановна');
+assert(by('I49').memorial&&life(by('I49')).includes('1910'));
+assert(by('I50').memorial&&!by('I50').given);
+assert.equal(by('I44').death,'14.01.2003');
 assert.equal(classify(root).related.size,db.people.length);
 const childrenSeen=new Set();
 for(const f of db.fams)for(const id of f.children){
