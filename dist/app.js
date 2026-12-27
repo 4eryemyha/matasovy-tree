@@ -74,7 +74,9 @@ function layout(){
  }
  const offset=id=>{const a=of.get(id).members;return (a.indexOf(id)-(a.length-1)/2)*pairStep};
  const ordered=[],seen=new Set(),forks=[];
- const sibs=id=>siblings(id).filter(s=>vis.has(s));
+ const hasInlaws=id=>mates(id).some(i=>parents(i).some(k=>vis.has(k)));
+ const outer=(a,b)=>Number(hasInlaws(a))-Number(hasInlaws(b));
+ const sibs=id=>siblings(id).filter(s=>vis.has(s)).sort(outer);
  function put(u,row){u.row=row;u.rank=ordered.length;ordered.push(u)}
  // Keep a sibling's partner on the outer edge, and their children underneath.
  function collateral(id,row,dir,inward=false,shelf=false){
@@ -82,7 +84,7 @@ function layout(){
   seen.add(u);
   if(u.members.length===2&&u.members[dir<0?1:0]!==id)u.members.reverse();
   put(u,row);u.shelf=shelf;
-  for(const c of ids(u.members.flatMap(children)))collateral(c,row+1,dir,false,inward)
+  for(const c of ids(u.members.flatMap(children)).sort(outer))collateral(c,row+1,dir,false,inward)
  }
  function ascend(id,row){
   const first=parents(id).find(p=>vis.has(p));
