@@ -25,6 +25,12 @@ showMode('all');for(let id of db.people.filter(p=>parents(p.id).some(i=>by(i).se
  if(parents(id).some(i=>by(i).sex==='M'&&by(i).given))assert.equal(missingMiddle(p),'');
 }
 root=db.start;
+// Blood relatives include descendants of any shared ancestor.
+const blood=new Set([root,...classify(root).up]);
+for(const id of blood)for(const child of children(id))blood.add(child);
+for(const p of db.people)if(p.byPatronymic||p.inferred){
+ assert(children(p.id).some(id=>blood.has(id)),'Проверьте основание для добавления отца '+p.id);
+}
 assert.equal(by('I32').maiden,'Сидорова');
 assert(parents('I32').includes('I61')&&by('I61').inferred);
 assert.equal(by('I37').given,'Иван Иванович');
