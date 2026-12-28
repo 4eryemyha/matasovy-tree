@@ -52,6 +52,20 @@ assert.equal(siblings('I11').length,2);
 assert.equal(by('I33').given,'Михаил Иванович');
 assert.equal(by('I34').birth,'11.06.1929');
 assert.equal(by('I35').birth,'15.09.1928');
+assert.equal(by('I13').maiden,'Гостева');
+assert.equal(by('I14').maiden,'Матасова');
+assert.equal(by('I8').birth,'03.06.1912');
+assert(fam('I14').marriage.includes('1946'));
+assert(!by('I27').inferred&&!by('I28').inferred);
+for(const i of ['I84','I86','I88','I13','I89'])assert(parents(i).includes('I28')&&parents(i).includes('I77'));
+assert(by('I89').memorial);
+assert.equal(by('I87').death,'26.12.2008');
+assert.equal(by('I80').birth,'08.11.1927');
+assert(divorced('I94','I95'));
+assert(sharedSiblings('I96').includes('I97')&&sharedSiblings('I97').includes('I96'));
+assert.equal(parents('I96').join(','),'I94');
+assert.equal(parents('I93').join(','),'I91');
+assert(parents('I97').includes('I95')&&parents('I97').includes('I94'));
 for(const w of [320,390,600,768,1920]){
  sky.clientWidth=w;
  for(const m of ['all','line']){
@@ -69,7 +83,7 @@ for(const w of [320,390,600,768,1920]){
   }
   const rails=links.filter(a=>a.c.length);
   if(m==='all'){
-   for(const id of ['I34','I36','I37','I63']){
+   for(const id of ['I8','I27','I28','I34','I36','I37','I63','I90']){
     const rail=rails.find(a=>a.p.includes(id));
     assert(Math.abs(rail.x-mid(rail.c.map(i=>pos(i).x)))<=.51,'Центр скобки '+id+' / '+w);
    }
