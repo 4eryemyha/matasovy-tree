@@ -65,7 +65,7 @@ function layout(){
  sky.classList.toggle('whole',all);
  sky.style.setProperty('--card-w',cardW+'px');sky.style.setProperty('--card-h',cardH+'px');
  const pairStep=cardW+34,half=cardW/2,compact=cardW<240;
- const home=all&&vis.has(db.start)?db.start:root;
+ const home=all?(vis.has(db.start)?db.start:[...vis].find(id=>by(id).branchHome)||root):root;
  const data=db.fams.map(f=>({p:f.parents.filter(i=>vis.has(i)),c:f.children.filter(i=>vis.has(i)),coParentsOnly:f.coParentsOnly,divorced:f.divorced})).filter(f=>f.p.length||f.c.length>1);
  for(const id of vis)if(!of.has(id)){
   const members=[id],u={members,x:0,before:[],after:[]};

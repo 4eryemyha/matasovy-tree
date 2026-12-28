@@ -10,6 +10,11 @@ let cnt=0; for(let p of db.people){
  root=p.id;
  for(let m of ['all','line']){
   showMode(m);assert.equal(positions.size,m==='all'?kin.related.size:kin.up.size+1);
+  if(m==='all'&&!positions.has(db.start)){
+   for(const [i,a] of positions)for(const [j,b] of positions)if(i<j){
+    assert(Math.abs(a.x-b.x)>=cardW+32||Math.abs(a.y-b.y)>=(a.h+b.h)/2+32,i+' / '+j);
+   }
+  }
   for(const [id] of positions){if(id!==root)assert(routeTo(id).length);cnt++}
  }
  profile(p.id);assert(!D.innerHTML.includes('data-edit'));dismiss();
