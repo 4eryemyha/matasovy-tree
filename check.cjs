@@ -103,6 +103,12 @@ for(const w of [320,390,600,768,1920]){
     const rail=rails.find(a=>a.p.includes(id));
     assert(Math.abs(rail.x-mid(rail.c.map(i=>pos(i).x)))<=.51,'Центр скобки '+id+' / '+w);
    }
+   const cousin=pos('I118'),ath=pos('I65'),ivan=pos('I37');
+   assert.equal(cousin.y,ath.y);
+   assert.equal(cousin.y,ivan.y);
+   assert(ath.x-cousin.x>=cardW+32 && ath.x-cousin.x<=cardW+90);
+   assert(ath.x<ivan.x);
+   for(const id of ['I102','I117','I63','I64'])assert(pos(id).y<cousin.y);
    assert(pos('I36').x<pos('I34').x&&pos('I37').x>pos('I35').x);
   }
   for(const a of rails){

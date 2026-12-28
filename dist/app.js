@@ -265,6 +265,27 @@ function layout(){
    v.x=Math.max(floor(v),Math.min(ceiling(v),aim));
   }
  }
+ // Bring a lone cousin onto the main row when the adjacent gap fits.
+ for(const f of data){
+  if(!f.shelf||f.c.length!==1||!f.p.length)continue;
+  const child=of.get(f.c[0]),parent=of.get(f.p[0]);
+  if(child.members.length!==1||child.direct||children(f.c[0]).length||fam(f.c[0])?.separateLane)continue;
+  const peers=data.filter(g=>!g.shelf&&g.row===f.row&&g.c.length&&g.p.some(id=>f.p.some(q=>siblings(q).includes(id))));
+  if(peers.length!==1)continue;
+  const g=peers[0],dir=parent.rank<of.get(g.p[0]).rank?-1:1;
+  const near=of.get(dir<0?g.c[0]:g.c.at(-1));
+  const dest=near.x+dir*(near.radius+child.radius+(compact?56:84));
+  if(ordered.some(u=>u!==child&&u.row===f.row&&!u.shelf&&Math.abs(u.x-dest)<u.radius+child.radius+34))continue;
+  const stem=mean(f.p.map(x));
+  const lo=Math.min(stem,dest),hi=Math.max(stem,dest);
+  if(data.some(k=>k!==f&&k.row===f.row&&!k.shelf&&k.c.length&&Math.max(...k.c.map(x),mean(k.p.map(x)))+16>=lo&&Math.min(...k.c.map(x),mean(k.p.map(x)))-16<=hi))continue;
+  // Keep the couple close to their child, without displacing other families.
+  if(!parent.direct&&parent.members.length===f.p.length&&parent.members.every(i=>children(i).length===1)&&!parent.members.some(i=>mates(i).some(m=>!vis.has(m)))){
+   const aim=Math.max(floor(parent),Math.min(ceiling(parent),dest));
+   if(aim>=lo&&aim<=hi)parent.x=aim;
+  }
+  child.x=dest;child.shelf=false;f.shelf=false;
+ }
  positions.clear();
  for(const id of vis)positions.set(id,{x:Math.round(x(id)*2)/2,row:of.get(id).row,shelf:!!of.get(id).shelf});
  edges=data;
