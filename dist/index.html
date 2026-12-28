@@ -10,6 +10,7 @@
 <div class="brand"><svg id="seal" viewBox="0 0 64 64" aria-hidden="true"></svg><strong id="surname">Семейный архив</strong></div>
 <nav aria-label="Разделы">
 <button id="treeTab" class="active" data-go="tree"><i data-i="tree"></i>Древо</button>
+<button id="branchOpen" data-go="branchMenu" aria-label="Ветви семьи" aria-haspopup="dialog"><i data-i="branch"></i>Ветви</button>
 <button data-go="people"><i data-i="people"></i>Люди</button>
 <button data-go="history"><i data-i="book"></i>Хроника</button>
 </nav>
@@ -19,7 +20,7 @@
 <main>
 <div class="tapestry" id="illustration" aria-hidden="true"></div>
 <div class="intro">
-<div><h1>Семейное древо</h1><button id="count" data-go="stats" aria-live="polite"></button></div>
+<div><h1 id="treeTitle">Семейное древо</h1><button id="branchReturn" hidden data-go="returnHome"><i data-i="back"></i>К моей ветке</button><button id="count" data-go="stats" aria-live="polite"></button></div>
 <div id="branches" hidden><button data-group-view="direct"><i></i>Прямая линия <b id="directCount"></b></button><button data-group-view="other"><i></i>Другие ветви <b id="otherCount"></b></button></div>
 <div class="path-tools">
 <div class="key" aria-hidden="true"><span><i data-i="heart"></i>Пара</span><span><i data-i="tree"></i>Дети</span></div>

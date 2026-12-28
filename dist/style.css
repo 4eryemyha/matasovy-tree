@@ -272,3 +272,19 @@ main:has(#lineage:not([hidden])) .hypothesisCount{display:none}
 @media(prefers-reduced-motion:reduce){#sky .family-name,#sky .person .txt{transition:none}}
 .marriageFields{margin:4px 0 16px}.marriageFields summary{cursor:pointer;color:var(--brand);margin-bottom:10px}.surnamePair{position:absolute;inset:0;display:flex;opacity:0;pointer-events:none;transition:opacity .1s}.family-view .surnamePair{opacity:1}.side{position:relative;width:50%;overflow:hidden}.side0{background:var(--side0-paper);color:var(--side0-letter);box-shadow:inset 0 0 0 4px var(--side0-branch)}.side1{background:var(--side1-paper);color:var(--side1-letter);box-shadow:inset 0 0 0 4px var(--side1-branch)}.side b,.side i{position:absolute;top:50%;left:50%;width:max-content;font:700 56px/1 var(--sans);white-space:nowrap;letter-spacing:-1.4px}.side i,.initials .side b{opacity:0}.initials .side i{opacity:1}#sky.family-view #nodes .node .person:has(.surnamePair){border-color:transparent;background:transparent;box-shadow:none}#sky.family-view #nodes .node .root:has(.surnamePair){outline:7px solid var(--brand);outline-offset:3px}
 .approx{position:absolute;right:9px;top:3px;color:#865718;font:600 19px var(--sans);opacity:var(--details,1)}.root .approx{color:inherit}.tools.zoom{margin-left:auto}@media(max-width:1050px){.bottom{justify-content:space-between}}
+
+#branchOpen{color:var(--brand);font-weight:600}
+#treeTitle[hidden],#branchReturn[hidden]{display:none}
+#branchReturn{pointer-events:auto;background:var(--brand);color:var(--solid);padding:0 16px;min-height:39px;border-radius:12px;box-shadow:var(--shadow);margin-bottom:5px;font-weight:600}
+#branchReturn:hover{filter:brightness(1.13)}
+.kin-lead{padding:16px 14px 0;margin:12px 0;border-radius:16px;background:var(--wash);border:1px solid var(--hair)}
+.kin-lead>p{font-size:.92rem;line-height:1.45;color:var(--muted);margin:7px 0}
+.kin-lead .row:last-child{border:0}
+.branch-choice>span:not(.portrait){flex:1}
+.branch-home{color:var(--brand);font-weight:650}
+@media(max-width:680px){
+ #branchOpen{font-size:.85rem;padding:0 6px}
+ #branchOpen .icon{display:none}
+ #branchReturn{font-size:.88rem;min-height:31px;padding:0 10px;margin-bottom:2px}
+ .kin-lead .portrait{display:none}
+}

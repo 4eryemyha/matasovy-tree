@@ -315,7 +315,7 @@ function kindText(id){
  return mates(root).includes(id)?'Другая ветвь · Партнёр':'Другая ветвь'
 }
 function updateCounts(gens){
- const n=db.people.length,anc=kin.up.size,all=mode==='all';
+ const n=kin.related.size,anc=kin.up.size,all=mode==='all';
  const count=all?n+' '+word(n,'человек','человека','человек'):anc+' '+word(anc,'прямой предок','прямых предка','прямых предков');
  $('#count').innerHTML=count+'<b></b>'+gens+' '+word(gens,'поколение','поколения','поколений')+(db.example?'<b></b>Пример':'')+icon('more');
  const guessed=[...kin.up].filter(i=>by(i).inferred).length;
@@ -729,10 +729,67 @@ function togglePath(){
  if(choosing||activeTrail){resetTrail();fit(true);return}
  resetTrail();choosing=true;sky.classList.add('choose');pathBar()
 }
+// Keep the entry view intact while browsing other households.
+const branchViews=[];
+function rememberView(){
+ stopZoom();
+ const w=sky.clientWidth,h=sky.clientHeight;
+ const [anchor,p]=[...positions].reduce((a,b)=>{
+  const distance=q=>Math.hypot(q.x*z+tx-w/2,q.y*z+ty-h/2);
+  return distance(a[1])<=distance(b[1])?a:b
+ });
+ branchViews.push({root,mode,z,anchor,x:(p.x*z+tx)/w,y:(p.y*z+ty)/h,trail:activeTrail});
+ if(branchViews.length>24)branchViews.splice(1,1);
+}
+function returnView(home=false){
+ if(D.open)dismiss();
+ const v=home?branchViews[0]:branchViews.pop();
+ if(home)branchViews.length=0;
+ if(!v){root=db.start;mode='line';draw();fit(true);return}
+ root=v.root;mode=v.mode;draw();
+ if(v.trail)trace(v.trail);
+ stopZoom();
+ const p=pos(v.anchor);
+ if(!p){fit(true);return}
+ z=clamp(v.z);tx=sky.clientWidth*v.x-p.x*z;ty=sky.clientHeight*v.y-p.y*z;paint();
+}
+function visitBranch(id){
+ if(D.open)dismiss();
+ rememberView();
+ root=classify(db.start).related.has(id)?db.start:id;
+ mode='all';draw();
+ center(id,sky.clientWidth<600?.78:.92);
+}
+function branchMenu(){
+ const jump=(id,title,sub)=>'<button class="row branch-choice" data-visit="'+id+'">'+avatar(by(id))+'<span><strong>'+esc(title)+'</strong><small>'+esc(sub)+'</small></span>'+icon('more')+'</button>';
+ let html='<button class="row branch-home" data-go="returnHome">'+icon('back')+(branchViews.length?'К моей ветке · прежний вид':'К началу дерева')+'</button>';
+ if(branchViews.length>1)html+='<button class="row" data-go="backView">'+icon('back')+'На шаг назад</button>';
+ html+='<h3>Бабкины · Осинов Куст</h3>'+
+ jump('I37','Иван и Прасковья','Семья Бабкиных · начало XX века')+
+ jump('I65','Афанасий Иванович','Брат Ивана · родился в 1900 году')+
+ jump('I67','Филат и Матрёна','Вместе в ведомости 1848 года')+
+ '<h3>Семья отчима Филата</h3>'+
+ jump('I107','Архип Панкратович','Отчим Филата · перейти в отдельную ветвь')+
+ jump('I109','Панкрат и Прасковья','Родители Архипа · двор № 57 в 1816 году')+
+ jump('I111','Матвей и Татьяна','Венчание в феврале 1850 года')+
+ jump('I116','Иван Игнатович и Федора','Брат Панкрата и его жена')+
+ jump('I123','Аникей Игнатович','Брат Панкрата · ревизия 1816 года')+
+ '<h3>Возможное родство</h3><section class="kin-lead"><strong>Бабкины · дворы № 46–48</strong><p>Общий отец пока не установлен. Ищем записи о рождении Ивана и Григория у Филата и Матрёны.</p>'+
+ jump('I102','Григорий · двор № 46','Возможный брат Ивана')+
+ jump('I63','Иван · двор № 47','Сопоставить отчества Филатов и Феофилактов')+
+ jump('I103','Фёдор · двор № 48','Проверить имя по метрике и состав двора')+'</section>'+
+ '<section class="kin-lead"><strong>Стариковы · Старяковы</strong><p>В венчании 1909 года у Прасковьи читается Дмитриевна, в записях детей — Васильевна. Проверить рождение № 144 за 1890 год и брак Василия Старикова с Ириной.</p>'+
+ jump('I62','Прасковья · жена Ивана','Девичья фамилия требует сверки')+
+ jump('I68','Василий · семейная версия','Имя предполагается по отчеству. Личность отца не установлена.')+'</section>';
+ dialog('Ветви семьи',html);
+}
+
 function draw(){
 
  stopZoom();
  layout();collectBranches();
+ const away=branchViews.length>0||root!==db.start;
+ $('#treeTitle').hidden=away;$('#branchReturn').hidden=!away;
  const focus=by(db.start);
  $('#surname').textContent=focus.surname?focus.surname.replace(/ова$/,'ов').replace(/ева$/,'ев').replace(/(ов|ев|ин)$/,'$1ы'):'Моя семья';
  document.title=$('#surname').textContent+' — Семейное древо';
@@ -891,7 +948,7 @@ function dismiss(){D.close()}
 function dialog(title,content,back=''){
  stopZoom();
  peek(null);
- D.innerHTML='<div class="dhead">'+(back?'<button class="round" data-person="'+back+'" aria-label="Назад">'+icon('back')+'</button>':'')+'<h2 id="dtitle">'+esc(title)+'</h2><button class="round" aria-label="Закрыть" data-go="close">'+icon('close')+'</button></div><div class="inside">'+content+'</div>';
+ D.dataset.card="";D.innerHTML='<div class="dhead">'+(back?'<button class="round" data-person="'+back+'" aria-label="Назад">'+icon('back')+'</button>':'')+'<h2 id="dtitle">'+esc(title)+'</h2><button class="round" aria-label="Закрыть" data-go="close">'+icon('close')+'</button></div><div class="inside">'+content+'</div>';
  if(!D.open)D.showModal();D.scrollTop=0
 }
 D.addEventListener('click',e=>{if(e.target===D&&e.clientX<D.getBoundingClientRect().left)dismiss()});
@@ -918,23 +975,31 @@ function history(){
  });
  dialog('Семейная хроника','<p class="minor">Рождения, браки и даты ухода из жизни по годам.</p>'+html.join(''))
 }
-function profile(id){
+const cardHistory=[];
+function profile(id,follow=false,back=false){
+ if(!back){
+  if(follow&&D.dataset.card)cardHistory.push(D.dataset.card);
+  else cardHistory.length=0;
+ }
+ const previous=cardHistory.at(-1)||'';
  const p=by(id);
  let info=[['Гипотеза',p.hypothesis],['Память',p.memorial],['Как восстановлено имя',p.reconstructed],['Девичья фамилия',p.maiden],['Фамилия в браке',p.married],['Версия для проверки',p.versionNote],['Занятия',p.occupation],['Рождение',[p.birth,p.place].filter(Boolean).join(', ')],['Брак',marriages(id).find(f=>f.marriage)?.marriage],['Смерть',p.death],['Другие места и годы',p.other],['Сведения',p.notes]];
  let html='<div class="profile">'+avatar(p)+'<h2>'+esc(p.given?full(p):nick(p))+'</h2>'+(missingMiddle(p)?'<div class="minor">(отчество неизвестно)</div>':'')+'<p>'+(p.hypothesis?esc(p.hypothesis)+'<br>':p.inferred?'Предположение по отчеству<br>':'')+esc(kindText(id))+'</p></div><div class="bline"><button class="primary" data-locate="'+id+'">'+icon('target')+'На дереве</button></div>';
  if(id!==root&&kin.related.has(id))html+='<button class="row find-path" data-trace="'+id+'">'+icon('branch')+'<span><strong>Показать путь родства</strong><small>'+esc(nick(by(root)))+' и '+esc(nick(p))+'</small></span></button>';
  if(id!==root)html+='<button class="row" data-root="'+id+'">'+icon('tree')+'Показать предков</button>';
- if(root!==db.start)html+='<button class="row" data-root="'+db.start+'">'+icon('user')+'Исходное дерево · '+esc(nick(by(db.start)))+'</button>';
+ if(branchViews.length||root!==db.start||!kin.related.has(id))html+='<button class="row branch-home" data-go="'+(branchViews.length||root!==db.start?'returnHome':'close')+'">'+icon('back')+'К моей ветке</button>';
+ html+='<button class="row" data-go="branchMenu">'+icon('branch')+'Перейти к другой ветви</button>';
  html+=info.filter(x=>x[1]).map(([a,b])=>'<h3>'+a+'</h3><p>'+esc(b)+'</p>').join('');
  for(const [label,q] of p.extraKin||[])html+='<h3>'+esc(label)+'</h3>'+row(by(q));
  for(let [label,arr] of relatives(id))if(arr.length)html+='<h3>'+label+'</h3>'+arr.map(q=>row(by(q),possibleParent(q,id)?'Возможный отец':possibleParent(id,q)?'Родство требует уточнения':sharedSiblings(id).includes(q)&&(by(id).possibleParent||by(q).possibleParent)?'Родство предположительное':'')).join('');
  if(p.source)html+='<h3>Источники</h3><p class="minor">'+esc(p.source)+'</p>';
- dialog('Карточка',html)
+ dialog('Карточка',html,previous);D.dataset.card=id
 }
 const actions={
  stats:()=>showBreakdown('all'),
  path:togglePath,
- tree:()=>{root=db.start;mode='line';draw();fit(true)},people,search:people,history,
+ branchMenu,returnHome:()=>returnView(true),backView:()=>returnView(),
+ tree:()=>{branchViews.length=0;root=db.start;mode='line';draw();fit(true)},people,search:people,history,
  plus:()=>zoomBy(1.18),minus:()=>zoomBy(1/1.18),one:()=>smoothZoom(1),fit:()=>fit($('#sky').classList.contains('overview')),focus:()=>center(root),close:dismiss,
 
 };
@@ -944,26 +1009,28 @@ document.addEventListener('click',e=>{
  const t=button.dataset;
  if(t.go){actions[t.go]?.();return}
 
+ if(t.visit){visitBranch(t.visit);return}
  if(t.mode)showMode(t.mode);
  if(t.groupView)showBreakdown(t.groupView);
  if(t.person){
   if(choosing&&button.closest('#sky')){if(t.person!==root)trace(t.person);else msg('Выберите другого человека');return}
-  profile(t.person)
+  if(button.closest('.dhead')&&D.dataset.card){cardHistory.pop();profile(t.person,false,true)}
+  else profile(t.person,!!button.closest('#drawer'))
  }
  if(t.hop)profile(t.hop);
- if(t.family){dismiss();mode='all';draw();fit(true);center(t.family,Math.max(z,.9));peek(t.family)}
+ if(t.family){dismiss();if(!kin.related.has(t.family)){visitBranch(t.family);return}rememberView();mode='all';draw();fit(true);center(t.family,Math.max(z,.9));peek(t.family)}
  if(t.trace){dismiss();trace(t.trace)}
 
 
  if(t.locate){
-  dismiss();resetTrail();
+  dismiss();rememberView();resetTrail();
   if(!positions.has(t.locate)){
    if(!kin.related.has(t.locate))root=t.locate;
    mode='all';draw();fit(false)
   }
-  center(t.locate)
+  center(t.locate);$('#treeTitle').hidden=true;$('#branchReturn').hidden=false
  }
- if(t.root){dismiss();root=t.root;mode='line';draw();fit(true)}
+ if(t.root){dismiss();rememberView();root=t.root;mode='line';draw();fit(true)}
  if(t.peers){let arr=siblings(t.peers);dialog('Братья и сёстры','<p class="minor">'+esc(nick(by(t.peers)))+'</p>'+arr.map(id=>row(by(id))).join('')+'<div class="bline"><button class="primary" data-family="'+t.peers+'">Раскрыть ветвь</button></div>',t.peers)}
 });
 document.addEventListener('keydown',e=>{

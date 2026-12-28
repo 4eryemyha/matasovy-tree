@@ -133,5 +133,27 @@ for(const w of [320,390,600,768,1920]){
   }
  }
 }
+root=db.start;sky.clientWidth=1280;showMode('all');center('I67',.87);
+const entry=[root,mode,tx,ty,z];
+branchMenu();assert(D.innerHTML.includes('Стариковы'));dismiss();
+visitBranch('I107');assert(positions.has('I107'));assert(!$('#branchReturn').hidden);
+const archip=[root,mode,tx,ty,z];
+visitBranch('I68');assert(positions.has('I68'));returnView();
+assert.deepEqual([root,mode,tx,ty,z],archip);
+returnView(true);assert.deepEqual([root,mode,tx,ty,z],entry);
+assert($('#branchReturn').hidden);
+profile('I67');profile('I107',true);profile('I109',true);
+assert.equal(cardHistory.pop(),'I107');profile('I107',false,true);
+assert.equal(cardHistory.at(-1),'I67');dismiss();
+for(const width of [320,390,768,1280,1920]){
+ sky.clientWidth=width;showMode('line');branchMenu();
+ const destinations=[...D.innerHTML.matchAll(/data-visit="(I[0-9]+)"/g)].map(t=>t[1]);
+ assert(destinations.length>=12);dismiss();
+ for(const id of destinations){
+  visitBranch(id);assert(positions.has(id));
+  assert(Math.abs(tx+pos(id).x*z-width/2)<.01);
+  returnView(true);assert.equal(root,db.start);assert.equal(mode,'line');
+ }
+}
 console.log('routes',cnt,db.people.length,db.fams.length);
 `,env);
