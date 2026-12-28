@@ -80,14 +80,14 @@ function layout(){
  const ordered=[],seen=new Set(),forks=[];
  const hasInlaws=id=>mates(id).some(i=>parents(i).some(k=>vis.has(k)));
  const outer=(a,b)=>Number(hasInlaws(a))-Number(hasInlaws(b));
- const sibs=id=>siblings(id).filter(s=>vis.has(s)).sort(outer);
+ const sibs=id=>sharedSiblings(id).filter(s=>vis.has(s)).sort(outer);
  function put(u,row){u.row=row;u.rank=ordered.length;ordered.push(u)}
  // Keep a sibling's partner on the outer edge, and their children underneath.
  function collateral(id,row,dir,inward=false,shelf=false){
   const u=of.get(id);if(!u||seen.has(u))return;
   seen.add(u);
   if(u.members.length===2&&u.members[dir<0?1:0]!==id)u.members.reverse();
-  put(u,row);u.shelf=shelf;
+  put(u,row);u.shelf=shelf||!!fam(id)?.separateLane;
   for(const c of ids(u.members.flatMap(children)).sort(outer))collateral(c,row+1,dir,false,inward)
  }
  function ascend(id,row){
@@ -288,7 +288,7 @@ function kindText(id){
  if(id===root)return 'В центре дерева';
  if(kin.up.has(id))return 'Прямая линия · Предок';
  if(kin.down.has(id))return 'Прямая линия · Потомок';
- if(!kin.related.has(id))return 'Связь пока не указана';
+ if(!kin.related.has(id))return 'Отдельная ветвь · откройте на дереве';
  if(coParents(root,id))return 'Предполагаемая связь по детям';
  if(divorced(root,id))return by(id).sex==='M'?'Бывший муж':'Бывшая жена';
  return mates(root).includes(id)?'Другая ветвь · Партнёр':'Другая ветвь'
@@ -899,13 +899,14 @@ function history(){
 }
 function profile(id){
  const p=by(id);
- let info=[['Гипотеза',p.hypothesis],['Память',p.memorial],['Как восстановлено имя',p.reconstructed],['Девичья фамилия',p.maiden],['Фамилия в браке',p.married],['Версия для проверки',p.versionNote],['Занятия',p.occupation],['Рождение',[p.birth,p.place].filter(Boolean).join(', ')],['Брак',marriages(id).find(f=>f.marriage)?.marriage],['Смерть',p.death],['Другие места и годы',p.other],['Воспоминания',p.notes]];
+ let info=[['Гипотеза',p.hypothesis],['Память',p.memorial],['Как восстановлено имя',p.reconstructed],['Девичья фамилия',p.maiden],['Фамилия в браке',p.married],['Версия для проверки',p.versionNote],['Занятия',p.occupation],['Рождение',[p.birth,p.place].filter(Boolean).join(', ')],['Брак',marriages(id).find(f=>f.marriage)?.marriage],['Смерть',p.death],['Другие места и годы',p.other],['Сведения',p.notes]];
  let html='<div class="profile">'+avatar(p)+'<h2>'+esc(p.given?full(p):nick(p))+'</h2>'+(missingMiddle(p)?'<div class="minor">(отчество неизвестно)</div>':'')+'<p>'+(p.hypothesis?esc(p.hypothesis)+'<br>':p.inferred?'Предположение по отчеству<br>':'')+esc(kindText(id))+'</p></div><div class="bline"><button class="primary" data-locate="'+id+'">'+icon('target')+'На дереве</button></div>';
- if(id!==root)html+='<button class="row find-path" data-trace="'+id+'">'+icon('branch')+'<span><strong>Показать путь родства</strong><small>'+esc(nick(by(root)))+' и '+esc(nick(p))+'</small></span></button>';
+ if(id!==root&&kin.related.has(id))html+='<button class="row find-path" data-trace="'+id+'">'+icon('branch')+'<span><strong>Показать путь родства</strong><small>'+esc(nick(by(root)))+' и '+esc(nick(p))+'</small></span></button>';
  if(id!==root)html+='<button class="row" data-root="'+id+'">'+icon('tree')+'Показать предков</button>';
  if(root!==db.start)html+='<button class="row" data-root="'+db.start+'">'+icon('user')+'Исходное дерево · '+esc(nick(by(db.start)))+'</button>';
  html+=info.filter(x=>x[1]).map(([a,b])=>'<h3>'+a+'</h3><p>'+esc(b)+'</p>').join('');
- for(let [label,arr] of relatives(id))if(arr.length)html+='<h3>'+label+'</h3>'+arr.map(q=>row(by(q),possibleParent(q,id)?'Возможный отец':possibleParent(id,q)?'Родство требует уточнения':'')).join('');
+ for(const [label,q] of p.extraKin||[])html+='<h3>'+esc(label)+'</h3>'+row(by(q));
+ for(let [label,arr] of relatives(id))if(arr.length)html+='<h3>'+label+'</h3>'+arr.map(q=>row(by(q),possibleParent(q,id)?'Возможный отец':possibleParent(id,q)?'Родство требует уточнения':sharedSiblings(id).includes(q)&&(by(id).possibleParent||by(q).possibleParent)?'Родство предположительное':'')).join('');
  if(p.source)html+='<h3>Источники</h3><p class="minor">'+esc(p.source)+'</p>';
  dialog('Карточка',html)
 }
@@ -933,7 +934,14 @@ document.addEventListener('click',e=>{
  if(t.trace){dismiss();trace(t.trace)}
 
 
- if(t.locate){dismiss();resetTrail();center(t.locate)}
+ if(t.locate){
+  dismiss();resetTrail();
+  if(!positions.has(t.locate)){
+   if(!kin.related.has(t.locate))root=t.locate;
+   mode='all';draw();fit(false)
+  }
+  center(t.locate)
+ }
  if(t.root){dismiss();root=t.root;mode='line';draw();fit(true)}
  if(t.peers){let arr=siblings(t.peers);dialog('Братья и сёстры','<p class="minor">'+esc(nick(by(t.peers)))+'</p>'+arr.map(id=>row(by(id))).join('')+'<div class="bline"><button class="primary" data-family="'+t.peers+'">Раскрыть ветвь</button></div>',t.peers)}
 });

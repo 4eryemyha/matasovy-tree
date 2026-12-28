@@ -20,7 +20,12 @@ showMode('all');for(let id of db.people.filter(p=>parents(p.id).some(i=>by(i).se
  assert(p.given);
  if(p.surnameUnknown){
   assert.equal(p.surname,'');assert.equal(p.caption,'Фамилия неизвестна');
+  if(p.revisionChild){
+   assert.deepEqual(parents(id).join(','),'I67,I104');
+   assert(!by('I67').surname && p.source.includes('383/1/3'));
+  }else{
   assert(fam(id).coParentsOnly);assert(parents(id).some(i=>by(i).inferred&&!by(i).surname));
+  }
  }else assert(p.surname,'Фамилия '+id);
  if(parents(id).some(i=>by(i).sex==='M'&&by(i).given))assert.equal(missingMiddle(p),'');
 }
@@ -39,7 +44,18 @@ assert.equal(by('I49').given,'Александра Ивановна');
 assert(by('I49').memorial&&life(by('I49')).includes('1910'));
 assert(by('I50').memorial&&!by('I50').given);
 assert.equal(by('I44').death,'14.01.2003');
-assert.equal(classify(root).related.size,db.people.length);
+// Step relationships connect separate branches without creating biological ancestors.
+const reachable=new Set(classify(root).related);
+for(const id of reachable)for(const [label,q] of by(id).extraKin||[]){
+ assert(label && by(q).extraKin.some(pair=>pair[1]===id));
+ for(const n of classify(q).related)reachable.add(n);
+}
+assert.equal(reachable.size,db.people.length);
+assert(!classify('I67').up.has('I107'));
+assert(by('I67').extraKin.some(([label,id])=>label==='Отчим'&&id==='I107'));
+assert.equal(parents('I65').join(','),'I63,I64');
+assert.equal(parents('I37').join(','),parents('I65').join(','));
+assert(sharedSiblings('I114').includes('I115'));
 const childrenSeen=new Set();
 for(const f of db.fams)for(const id of f.children){
  assert(!childrenSeen.has(id),'Две родительские записи '+id);childrenSeen.add(id)
