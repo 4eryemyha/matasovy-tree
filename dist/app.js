@@ -321,7 +321,7 @@ function showBreakdown(group){
  dialog(all?'Состав дерева':parts?'Прямая линия':'Другие ветви',html)
 }
 function dates(p){
- const yr=v=>year(v)||v;
+ const yr=v=>v?.endsWith('(?)')?year(v)+' (?)':year(v)||v;
  const date=v=>v?(/^(ок\.|~|ABT|≈)/i.test(v)?'ок. ':/^до /i.test(v)?'до ':/^после /i.test(v)?'после ':'')+yr(v):'';
  const b=date(p.birth),d=date(p.death);
  return b&&d?b+' — '+d:b?'род. '+b:d?'ум. '+d:''
@@ -485,7 +485,7 @@ function refreshLabels(){
 
 function cardText(p){
  const subtitle=[p.occupation,p.caption].filter(Boolean).join(" · "),years=[p.memorial?life(p):dates(p),p.memorial].filter(Boolean).join(' · ');
- const identity=zoomName(p)+(p.reconstructed?'<span class="approx" title="Имя восстановлено по семейным сведениям">≈</span>':'');
+ const identity=zoomName(p)+(p.hypothesis?'<span class="approx" title="'+esc(p.hypothesis)+'">?</span>':p.reconstructed?'<span class="approx" title="Имя восстановлено по семейным сведениям">≈</span>':'');
  return identity+(missingMiddle(p)?'<span class="missing">(отчество неизвестно)</span>':'')+(subtitle?'<span class="work">'+esc(subtitle)+'</span>':'')+(years?'<small>'+esc(years)+'</small>':'');
 
 }
@@ -623,6 +623,7 @@ function relation(s){
  if(s.f.divorced&&!child&&!startChild)return sex==='M'?'Бывший муж':'Бывшая жена';
  if(startChild&&!child&&(by(s.to).inferred||possibleParent(s.to,s.from)))return 'Возможный отец';
  if(child&&!startChild&&possibleParent(s.from,s.to))return sex==='F'?'Возможная дочь':'Возможный сын';
+ if(child&&startChild&&by(s.from).possibleParent&&by(s.from).possibleParent===by(s.to).possibleParent)return sex==='F'?'Возможная сестра':'Возможный брат';
  const label=child?(startChild?['Брат','Сестра','Брат или сестра']:['Сын','Дочь','Ребёнок']):
   (startChild?['Отец','Мать','Родитель']:['Партнёр','Партнёрша','Партнёр']);
  return label[sex==='M'?0:sex==='F'?1:2]
@@ -721,7 +722,7 @@ function draw(){
  const subtitle=[p.occupation,p.caption].filter(Boolean).join(" · "),years=dates(p),type=active?'focus':kin.direct.has(id)?'direct':'other';
  const text=cardText(p);
  const detail=[label,p.reconstructed,branchesById.get(id).legend||(branchesById.get(id).name?'Ветвь '+branchesById.get(id).name:'Ветвь не установлена'),missingMiddle(p),subtitle,years,p.memorial,p.inferred?'Предположение по отчеству':'',kindText(id)].filter(Boolean).join(', ');
- html+='<div data-id="'+id+'" class="node '+type+(p.inferred?' inferred':'')+(p.memorial?' remembrance':'')+(!p.given&&!p.surname?' unknown':'')+'" style="'+branchesById.get(id).style+';left:'+x+'px"><button class="person '+(p.sex==='F'?'f ':'')+(active?'root':'')+'" data-person="'+id+'" aria-label="'+esc(detail)+'" title="'+esc(detail)+'">'+avatar(p)+'<span class="txt">'+text+'</span>'+branchLabel(id)+(p.inferred?'<span class="assumed" aria-label="Предположение по отчеству">?</span>':'')+'</button>';
+ html+='<div data-id="'+id+'" class="node '+type+(p.inferred||p.hypothesis?' inferred':'')+(p.memorial?' remembrance':'')+(!p.given&&!p.surname?' unknown':'')+'" style="'+branchesById.get(id).style+';left:'+x+'px"><button class="person '+(p.sex==='F'?'f ':'')+(active?'root':'')+'" data-person="'+id+'" aria-label="'+esc(detail)+'" title="'+esc(detail)+'">'+avatar(p)+'<span class="txt">'+text+'</span>'+branchLabel(id)+(p.inferred?'<span class="assumed" aria-label="Предположение по отчеству">?</span>':'')+'</button>';
  if(peers.length)html+='<button class="peers" data-peers="'+id+'" title="Показать братьев и сестёр" aria-label="Братья и сёстры — '+esc(nick(p))+'">'+icon('people')+peers.length+'</button>';
  html+='</div>'
  }
@@ -874,7 +875,7 @@ function dialog(title,content,back=''){
 }
 D.addEventListener('click',e=>{if(e.target===D&&e.clientX<D.getBoundingClientRect().left)dismiss()});
 function row(p,sub){
- return '<button class="row" data-person="'+p.id+'">'+avatar(p)+'<span><strong>'+esc(p.given?full(p):nick(p))+(p.inferred?' (?)':p.reconstructed?' ≈':'')+'</strong><small>'+esc(sub||[p.occupation,life(p),p.place,p.memorial,p.label?p.caption:null].filter(Boolean).join(', ')||'')+'</small></span>'+icon('more')+'</button>'
+ return '<button class="row" data-person="'+p.id+'">'+avatar(p)+'<span><strong>'+esc(p.given?full(p):nick(p))+(p.inferred||p.hypothesis?' (?)':p.reconstructed?' ≈':'')+'</strong><small>'+esc(sub||[p.occupation,life(p),p.place,p.memorial,p.label?p.caption:null].filter(Boolean).join(', ')||'')+'</small></span>'+icon('more')+'</button>'
 }
 function people(){
  dialog('Люди в дереве','<input type="search" aria-label="Поиск по имени или месту" placeholder="ФИО, занятие или место"><div id="results"></div>');
@@ -898,8 +899,8 @@ function history(){
 }
 function profile(id){
  const p=by(id);
- let info=[['Память',p.memorial],['Как восстановлено имя',p.reconstructed],['Девичья фамилия',p.maiden],['Фамилия в браке',p.married],['Версия для проверки',p.versionNote],['Занятия',p.occupation],['Рождение',[p.birth,p.place].filter(Boolean).join(', ')],['Брак',marriages(id).find(f=>f.marriage)?.marriage],['Смерть',p.death],['Другие места и годы',p.other],['Воспоминания',p.notes]];
- let html='<div class="profile">'+avatar(p)+'<h2>'+esc(p.given?full(p):nick(p))+'</h2>'+(missingMiddle(p)?'<div class="minor">(отчество неизвестно)</div>':'')+'<p>'+(p.inferred?'Предположение по отчеству<br>':'')+esc(kindText(id))+'</p></div><div class="bline"><button class="primary" data-locate="'+id+'">'+icon('target')+'На дереве</button></div>';
+ let info=[['Гипотеза',p.hypothesis],['Память',p.memorial],['Как восстановлено имя',p.reconstructed],['Девичья фамилия',p.maiden],['Фамилия в браке',p.married],['Версия для проверки',p.versionNote],['Занятия',p.occupation],['Рождение',[p.birth,p.place].filter(Boolean).join(', ')],['Брак',marriages(id).find(f=>f.marriage)?.marriage],['Смерть',p.death],['Другие места и годы',p.other],['Воспоминания',p.notes]];
+ let html='<div class="profile">'+avatar(p)+'<h2>'+esc(p.given?full(p):nick(p))+'</h2>'+(missingMiddle(p)?'<div class="minor">(отчество неизвестно)</div>':'')+'<p>'+(p.hypothesis?esc(p.hypothesis)+'<br>':p.inferred?'Предположение по отчеству<br>':'')+esc(kindText(id))+'</p></div><div class="bline"><button class="primary" data-locate="'+id+'">'+icon('target')+'На дереве</button></div>';
  if(id!==root)html+='<button class="row find-path" data-trace="'+id+'">'+icon('branch')+'<span><strong>Показать путь родства</strong><small>'+esc(nick(by(root)))+' и '+esc(nick(p))+'</small></span></button>';
  if(id!==root)html+='<button class="row" data-root="'+id+'">'+icon('tree')+'Показать предков</button>';
  if(root!==db.start)html+='<button class="row" data-root="'+db.start+'">'+icon('user')+'Исходное дерево · '+esc(nick(by(db.start)))+'</button>';
