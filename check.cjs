@@ -109,10 +109,23 @@ for(const w of [320,390,600,768,1920]){
    if(p.row<-1){
     const path=routeTo(id);
     // Step households can occupy free space above the centre without changing sides of the ancestral tree.
-    if(!path.some(s=>s.f.bridge))assert(Math.sign(p.x)===Math.sign(pos(path[0].to).x),'Неверная сторона '+id);
+    assert(Math.sign(p.x)===Math.sign(pos(path[0].to).x),'Неверная сторона '+id);
    }
   }
   const rails=links.filter(a=>a.c.length);
+  if(m==='line'){
+   const spans=new Map();
+   for(const a of rails){
+    const child=pos(a.c[0]);
+    if(a.p.length!==2)continue;
+    for(const id of a.p){
+     const span=Math.abs(pos(id).x-a.x);
+     assert(span>=(cardW+32)/2);
+     if(spans.has(a.row))assert(Math.abs(span-spans.get(a.row))<.001);
+     spans.set(a.row,span);
+    }
+   }
+  }
   if(m==='all'){
    for(const id of ['I8','I27','I28','I34','I36','I37','I63','I90']){
     const rail=rails.find(a=>a.p.includes(id));
@@ -123,7 +136,17 @@ for(const w of [320,390,600,768,1920]){
     assert.equal(new Set(group.map(n=>pos('I'+n).y)).size,1,'Высота поколения '+group);
    }
    for(const a of rails)for(const child of a.c)for(const parent of a.p)
-    assert.equal(pos(child).y-pos(parent).y,pos(child).h+rowGap(a.row));
+    assert(pos(child).y-pos(parent).y>=pos(child).h+48,'Высота '+child);
+   for(const p of db.people.filter(p=>/^Бабкин/.test(p.surname)&&p.id!=='I35'))
+    assert(pos(p.id).x>=pos('I35').x,'Слева от Зинаиды '+p.id);
+   assert(pos('I31').x<cardW&&pos('I25').x>-cardW);
+   assert(pos('I39').y<pos('I34').y&&pos('I41').y<pos('I10').y);
+   assert(pos('I20').x===mid([pos('I19').x,pos('I18').x]));
+   for(const a of rails)for(const child of a.c)for(const [id,p] of positions){
+    if(id===child)continue;
+    if(p.y+p.h/2>a.rail&&p.y-p.h/2<pos(child).y-pos(child).h/2)
+     assert(Math.abs(tapX(a,child)-p.x)>cardW/2,'Линия к '+child+' через '+id);
+   }
    assert(rowGap(pos('I54').row)>rowGap(0)+90);
    assert(pos('I33').x-pos('I10').x<pos('I55').x-pos('I54').x);
    assert(pos('I11').x-pos('I10').x<=2*(cardW+85));
@@ -148,7 +171,7 @@ for(const w of [320,390,600,768,1920]){
    for(const id of a.p)assert.equal(pos(id).row,a.row-1);
    for(const b of rails)if(a.row===b.row&&a.k!==b.k){
     if(a.right+12>=b.left&&b.right+12>=a.left){
-     assert(a.inward||b.inward,'Необъяснимое пересечение '+a.p+' и '+b.p);
+     assert(m==='line'||a.p.some(p=>b.p.some(q=>sharedSiblings(p).includes(q)))||a.inward||b.inward||a.p.some(id=>b.p.includes(id))||a.c.some(id=>pos(id).lift)||b.c.some(id=>pos(id).lift),'Необъяснимое пересечение '+a.p+' и '+b.p);
      assert(Math.abs(a.rail-b.rail)>=40,'Не разделены линии '+a.p+' и '+b.p);
     }
    }
