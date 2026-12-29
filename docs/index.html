@@ -799,10 +799,10 @@ function layout(){
   run(-2.65,[26]);run(-2.65,[29]);
   run(-13,[98,99]);run(-9.5,[100,101]);
   run(.65,[31,32]);run(.65,[69,61]);
-  run(2.2,[70,39,38,40]);run(5.85,[34,35]);
-  run(4.525,[36]);run(2.2,[41,42]);
+  run(2.2,[70,39]);run(3.7,[34,35]);run(2.2,[38]);run(4.2,[40]);
+  run(3.2,[36]);run(5.7,[41,42]);
   // Keep the Alimov parents above their three children.
-  run(4.35,[30,10,33,11,12]);
+  run(2.2,[30,10,33,11,12]);
   const edge=chart.get('I35')/pitch;
   const east=(x,list,stride)=>run(edge+x,list,stride);
   east(.9,[154,114,156,115,151,150]);
@@ -811,15 +811,22 @@ function layout(){
   east(5.1,[112,113,127,128]);
   east(8.35,[108,107]);east(11,[133]);east(11,[134]);
   east(0,[124,125,126,132,121,119,120]);
-  east(5.5,[109,110]);east(0,[122,116,123]);east(3.25,[131]);east(3.25,[130]);
+  east(5.5,[109,110]);east(1.5,[123]);
+  const candidate=chart.get('I133')/pitch;
+  run(candidate,[116,122]);
+  const ignat=mid(children('I131').map(i=>chart.get(i)/pitch));
+  run(ignat,[131]);run(ignat,[130]);
   east(7,[104,67]);
   east(.5,[141,105,106]);east(5,[103]);east(7.5,[102,117]);
   east(0,[142,143,144,146,145]);east(3,[148,149,147]);
   east(5.2,[140,139,138,137,118,65,66,135,136,37,62,160]);
   east(11.7,[63,64]);
-  east(13.85,[163,164]);east(16,[68,159]);
-  east(13,[162,161]);east(16.2,[170]);
-  east(12.4,[169,165,166]);east(12.9,[167]);east(12.9,[168]);
+  // The wife's card is the inner edge of her family.
+  const maternal=chart.get('I62')/pitch;
+  const right=(x,list)=>run(maternal+x,list);
+  right(.55,[163,164]);right(2.7,[68,159]);right(6.4,[160]);
+  right(.4,[162,161]);right(3.7,[170]);
+  right(.1,[169,165,166]);right(.6,[167]);right(.6,[168]);
   // Fit each household, including a partner, between the first child
   // and the far end of the rail. Recompute the span on family updates.
   const households=children('I37').filter(i=>i!=='I35').map(i=>
@@ -925,11 +932,11 @@ function zoomName(p){
 // Overview labels describe branches, never modify the personal names in the archive.
 const branchesById=new Map();
 function familyPlural(value){
- return value.trim().replace(/(ов|ев|ёв|ин|ын)а?$/iu,'$1ы').replace(/([сц]к)(ий|ая)$/iu,'$1ие')
+ return value.trim().replace(/\s*\(\?\)$/,'').replace(/(ов|ев|ёв|ин|ын)а?$/iu,'$1ы').replace(/([сц]к)(ий|ая)$/iu,'$1ие')
 }
 function collectBranches(){
  branchesById.clear();
- const hues=new Map([['матасовы',153],['гостевы',263],['курбатовы',32],['шакины',354],['раскосовы',200],['дюковы',208],['радины',315],['пятковы',28],['чекаловы',210],['алимовы',185],['бабкины',348],['глазуновы',279],['сидоровы',117],['скогоревы',325],['захаровы',45],['фалины',88],['чибисовы',234],['фомичёвы',307],['ивановы',16]]);
+ const hues=new Map([['матасовы',153],['гостевы',263],['курбатовы',32],['шакины',354],['раскосовы',200],['дюковы',208],['радины',315],['пятковы',28],['чекаловы',210],['алимовы',185],['бабкины',348],['стариковы',35],['земляковы',104],['глазуновы',279],['сидоровы',117],['скогоревы',325],['захаровы',45],['фалины',88],['чибисовы',234],['фомичёвы',307],['ивановы',16]]);
  function branch(id,seen=new Set()){
   if(branchesById.has(id))return branchesById.get(id);
   if(seen.has(id))return '';
@@ -1102,7 +1109,7 @@ function measureRows(){
  const raise=(amount,group)=>group.forEach(n=>lift.set('I'+n,amount));
  const tier=h+110;
  if(pos(db.start)?.curated)for(const [r,y] of ys){
-  if(r<=-4)ys.set(r,y-tier);
+  if(r<=-4)ys.set(r,y-tier*2);
  }
  const rowsUp=(a,b)=>ys.get(a)-ys.get(b);
  if(pos(db.start)?.curated){
@@ -1111,7 +1118,8 @@ function measureRows(){
   raise(2*step,[111,129,112,113,127,128]);
   raise(rowsUp(-5,-6)+step,[114,115,150,151,154,156]);
   raise(rowsUp(-4,-6),[155,157,158,152,153]);
-  raise(tier,[38,40,84,85,86,87,88,89,148,149,147,70,39]);
+  raise(2*tier,[38,40]);
+  raise(tier,[84,85,86,87,88,89,148,149,147,70,39]);
   raise((h+rowGap(-2))*.50,[41,42,20]);
  }
  for(const [id,pt] of positions){
@@ -1150,7 +1158,7 @@ function planWires(){
    if(['I8','I27','I16'].includes(f.p[0]))rail=low-44;
    if(f.p.includes('I111'))rail=floor+65;
    if(f.p.length===1&&mates(f.p[0]).length)rail-=46;
-   if(f.p.includes('I34'))rail=low-110;
+   if(f.p.includes('I34')||f.p.includes('I43'))rail=low-48;
   }
   return {...f,x,y,left,right,k,rail,from:f.p.length===2?y+11:floor,to:low}
  });
@@ -1395,6 +1403,7 @@ function visitBranch(id){
 }
 // These shortcuts only move the camera. The complete canvas stays intact.
 const scenes={
+ ivans:['I116','I122','I133','I107'],
  archip:[...classify('I131').down,'I130','I131','I121','I67','I133','I129','I154','I156','I151'],
  babkin:['I107','I108','I133','I67','I104','I105','I106','I103'],
  children:['I37','I62',...children('I37'),...children('I37').flatMap(children)],
@@ -1409,7 +1418,7 @@ function visitScene(key){
  const width=pts=>Math.max(...pts.map(q=>q.x))-Math.min(...pts.map(q=>q.x))+cardW+80;
  // At phone widths start on the two people named by the shortcut.
  if(w<980&&w/width(points)<.345){
-  const pair={archip:['I107','I109','I111'],babkin:['I107','I67'],children:['I37','I62'],alimov:['I10','I33','I11'],filat:['I67','I104']};
+  const pair={ivans:['I116','I122','I133'],archip:['I107','I109','I111'],babkin:['I107','I67'],children:['I37','I62'],alimov:['I10','I33','I11'],filat:['I67','I104']};
   points=pair[key].map(pos);
  }
  const top=Math.min(...points.map(q=>q.y-q.h/2)),bottom=Math.max(...points.map(q=>q.y+q.h/2));

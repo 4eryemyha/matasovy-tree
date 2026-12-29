@@ -152,6 +152,15 @@ for(const w of [320,390,600,768,1920]){
    assert(pos('I11').x-pos('I10').x<=2*(cardW+85));
    assert(routeTo('I107').some(s=>relation(s)==='Отчим'));
    assert(routeTo('I133').some(s=>relation(s)==='Возможный отец'));
+   assert.equal(pos('I116').x,pos('I133').x);
+   assert(pos('I116').y<pos('I133').y);
+   assert.equal(pos('I122').y,pos('I116').y);
+   for(const [child,side] of [['I30',-1],['I10',1],['I34',-1],['I35',1],['I37',-1],['I62',1]]){
+    const partner=mates(child)[0];
+    const split=(pos(child).x+pos(partner).x)/2;
+    for(const id of classify(child).up)assert(side*(pos(id).x-split)>0,child+' / '+id);
+   }
+   assert(branchesById.get('I62').halves.includes(branchesById.get('I68').name));
    const cousin=pos('I118'),ath=pos('I65'),ivan=pos('I37');
    assert.equal(cousin.y,ath.y);
    assert.equal(cousin.y,ivan.y);
