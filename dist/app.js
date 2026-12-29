@@ -1,5 +1,5 @@
 'use strict';
-const esc=s=>String(s??'').replace(/[<>"'&]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]), ids=a=>[...new Set(a)], by=id=>db.people.find(q=>q.id===id);
+const esc=s=>String(s??'').replace(/[<>"'&]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]), ids=a=>[...new Set(a)], by=id=>peopleById.get(id);
 function patronymic(given){
  const a=given.trim().split(/\s+/);
  return /(?:ович|евич|овна|евна|ична|инична|ич|кызы|оглы|ныч)$/iu.test(a.at(-1))?a.at(-1):''
@@ -7,8 +7,11 @@ function patronymic(given){
 function missingMiddle(p){return p.given&&!patronymic(p.given)?'(отчество неизвестно)':''}
 
 const sky=$('#sky'),surface=$('#surface'),D=$('#drawer');
-const db=SEED;
-let root=db.start,mode='line',positions=new Map(),edges=[],tx=0,ty=0,z=1,bb,prev=null,toast;
+const db=SEED,peopleById=new Map(db.people.map(p=>[p.id,p]));
+// Household connections extend the canvas, never the list of biological parents.
+const bridges=db.bridges||[];
+const across=id=>bridges.flatMap(b=>b.fromId===id?[b.toId]:b.toId===id?[b.fromId]:[]);
+let root=db.start,mode='all',positions=new Map(),edges=[],tx=0,ty=0,z=1,bb,prev=null,toast;
 const fam=id=>db.fams.find(f=>f.children.includes(id)),parents=id=>fam(id)?.parents||[],siblings=id=>(fam(id)?.children||[]).filter(i=>i!==id),marriages=id=>db.fams.filter(f=>f.parents.includes(id)),mates=id=>ids(marriages(id).flatMap(f=>f.parents)).filter(i=>i!==id),children=id=>ids(marriages(id).flatMap(f=>f.children));
 const full=p=>p.label||[p.noGiven?'… '+p.given:p.given,p.surname].filter(Boolean).join(' ')||nick(p);
 function nick(p){if(p.label)return p.label;if(p.noGiven)return [p.surname,p.caption].filter(Boolean).join(' · ');if(!p.given&&!p.surname){
@@ -25,7 +28,7 @@ function life(p){
 const coParents=(id,other)=>marriages(id).some(f=>f.coParentsOnly&&f.parents.includes(other));
 const divorced=(id,other)=>marriages(id).some(f=>f.divorced&&f.parents.includes(other));
 const sharedSiblings=id=>ids(parents(id).flatMap(children)).filter(q=>q!==id);
-const possibleParent=(parent,child)=>by(child).possibleParent===parent;
+const possibleParent=(parent,child)=>by(child).possibleParent===parent||!!by(child).possibleParents?.includes(parent);
 function relatives(id){
  const pair=mates(id);
  return [['Родители',parents(id)],['Братья и сёстры',sharedSiblings(id)],
@@ -47,7 +50,7 @@ function garden(){document.body.dataset.theme='garden';$('#illustration').innerH
 function component(){
  const seen=new Set(),queue=[root];
  for(let id of queue){if(seen.has(id))continue;seen.add(id);
- let others=mode==='line'?parents(id):relatives(id).flatMap(x=>x[1]);
+ let others=mode==='line'?parents(id):relatives(id).flatMap(x=>x[1]).concat(across(id));
  for(let a of others)if(!seen.has(a))queue.push(a)
  }
  return seen
@@ -58,13 +61,22 @@ const mean=a=>a.reduce((s,n)=>s+n,0)/a.length;
 const mid=a=>(Math.min(...a)+Math.max(...a))/2;
 let cardW=312;const cardH=146;
 let links=[],activeTrail=null,choosing=false;
-const rowGap=row=>(cardW<240?72:84)+Math.max(0,-row)*(cardW<240?24:32);
+// Give broad sibling groups extra space above and below their shared rail.
+const gaps=new Map();
+const rowGap=row=>gaps.get(row)??(cardW<240?90:116);
+let lastMap;
 function layout(){
  const all=mode==='all',vis=component(),of=new Map();
  kin=classify(root);cardW=sky.clientWidth<=600?Math.max(168,Math.min(218,Math.floor((sky.clientWidth-48)/1.77))):312;
  sky.classList.toggle('whole',all);
  sky.style.setProperty('--card-w',cardW+'px');sky.style.setProperty('--card-h',cardH+'px');
  const pairStep=cardW+34,half=cardW/2,compact=cardW<240;
+ // The all-branches layout has the same coordinates from every entry point.
+ if(all&&lastMap?.width===cardW&&lastMap.ids.has(root)){
+  positions=new Map(lastMap.positions.map(([id,p])=>[id,{...p}]));
+  gaps.clear();for(const [r,h] of lastMap.gaps)gaps.set(r,h);
+  edges=lastMap.edges;updateCounts(lastMap.gens);return;
+ }
  const home=all?(vis.has(db.start)?db.start:[...vis].find(id=>by(id).branchHome)||root):root;
  const data=db.fams.map(f=>({p:f.parents.filter(i=>vis.has(i)),c:f.children.filter(i=>vis.has(i)),coParentsOnly:f.coParentsOnly,divorced:f.divorced})).filter(f=>f.p.length||f.c.length>1);
  for(const id of vis)if(!of.has(id)){
@@ -83,29 +95,33 @@ function layout(){
  const sibs=id=>sharedSiblings(id).filter(s=>vis.has(s)).sort(outer);
  function put(u,row){u.row=row;u.rank=ordered.length;ordered.push(u)}
  // Keep a sibling's partner on the outer edge, and their children underneath.
- function collateral(id,row,dir,inward=false,shelf=false){
+ function collateral(id,row,dir){
   const u=of.get(id);if(!u||seen.has(u))return;
   seen.add(u);
   if(u.members.length===2&&u.members[dir<0?1:0]!==id)u.members.reverse();
-  put(u,row);u.shelf=shelf||!!fam(id)?.separateLane;
-  for(const c of ids(u.members.flatMap(children)).sort(outer))collateral(c,row+1,dir,false,inward)
+  put(u,row);
+  for(const c of ids(u.members.flatMap(children)).sort(outer))collateral(c,row+1,dir)
  }
  function ascend(id,row){
+  if(all)for(const b of bridges){
+   if(b.fromId!==id||seen.has(of.get(b.toId)))continue;
+   const level=row+(b.label==='Пасынок'?2:0);
+   ascend(b.toId,level-1);
+   for(const q of sibs(b.toId))collateral(q,level,-1);
+   collateral(b.toId,level,-1);
+  }
   const first=parents(id).find(p=>vis.has(p));
   if(!first)return;
   const u=of.get(first);if(seen.has(u))return;
   seen.add(u);u.direct=true;
-  // Descendants of inner siblings occupy a short upper lane in their
-  // generation. The main family can then pass beneath them without crossing.
-  const child=of.get(id),side=child.members.length===2?Math.sign(offset(id)):0;
+  // The inward sibling is adjacent to the direct couple.
   const [a,b]=u.members;
   const start=ordered.length;
   ascend(a,row-1);
-  const crowded=i=>sibs(i).length>3||children(i).filter(k=>vis.has(k)&&children(k).some(t=>vis.has(t))).length>1;
-  for(const q of sibs(a))collateral(q,row,-1,side>0||crowded(a));
+  for(const q of sibs(a))collateral(q,row,-1);
   put(u,row);
   if(b){
-   for(const q of sibs(b))collateral(q,row,1,side<0||crowded(b));
+   for(const q of sibs(b))collateral(q,row,1);
    ascend(b,row-1);
    forks.push({u,around:ordered.slice(start).filter(q=>q!==u&&q.row<row)});
   }
@@ -114,7 +130,7 @@ function layout(){
  const brothers=sibs(home),split=Math.floor(brothers.length/2);
  ascend(home,-1);
  // Cousins reached via the ancestors must stay outside the home sibling rail.
- const relativesAbove=new Set(seen);
+
  for(const q of brothers.slice(0,split))collateral(q,0,-1);
  const self=of.get(home);seen.add(self);put(self,0);
  for(const q of brothers.slice(split))collateral(q,0,1);
@@ -124,9 +140,36 @@ function layout(){
   for(const q of sibs(id))collateral(q,u.row,1);
   for(const q of children(id))collateral(q,u.row+1,1);
  }
+ // The inner coming-down lines sit just before the maternal fork.
+ // Order whole subtrees, then apply the same spacing rules on every row.
+ if(all){
+  function insertBefore(head,tail,boundary){
+   if(![head,tail,boundary].every(id=>of.has(id)))return;
+   const start=ordered.indexOf(of.get(head)),end=ordered.indexOf(of.get(tail));
+   const span=ordered.splice(start,end-start+1);
+   ordered.splice(ordered.indexOf(of.get(boundary)),0,...span);
+  }
+  insertBefore('I105','I106','I103');
+  insertBefore('I121','I106','I69');
+  insertBefore('I139','I139','I138');
+  insertBefore('I136','I136','I37');
+  insertBefore('I41','I42','I30');
+  insertBefore('I121','I121','I119');
+  ordered.forEach((unit,i)=>unit.rank=i);
+ }
+ // When only one parent is documented, keep that stem on the side
+ // occupied by those children. Never assign a second parent for layout.
+ for(const u of ordered){
+  if(u.members.length!==2)continue;
+  const families=data.filter(f=>f.c.length&&f.p.some(id=>of.get(id)===u));
+  const solo=families.find(f=>f.p.length===1),both=families.find(f=>f.p.length===2);
+  if(!solo||!both)continue;
+  const left=of.get(solo.c[0]).rank<of.get(both.c[0]).rank;
+  if((u.members[0]===solo.p[0])!==left)u.members.reverse();
+ }
  const rows=new Map();
  for(const u of ordered){
-  const band=u.row-(u.shelf?.5:0);
+  const band=u.row;
   if(!rows.has(band))rows.set(band,[]);
   rows.get(band).push(u)
  }
@@ -135,161 +178,131 @@ function layout(){
   a.after.push([b,d]);b.before.push([a,d])
  }
  for(const [row,units] of rows){
-  const depth=Math.max(0,-row);
+
   for(let n=1;n<units.length;n++){
    const a=units[n-1],b=units[n];
    const related=a.members.some(i=>sibs(i).some(j=>of.get(j)===b));
-   const gap=(related?52:110)+depth*(related?12:26);
-   separate(a,b,a.radius+b.radius+gap*(compact?.7:1))
+   const core=a.direct||b.direct||a===self||b===self||
+    (related&&a.members.some(q=>sibs(q).some(i=>of.get(i).direct&&parents(i).some(p=>children(p).length<=3))));
+   const cousins=a.members.some(i=>parents(i).some(p=>sharedSiblings(p).some(q=>children(q).some(c=>b.members.includes(c)))));
+   const gap=related?(core?48:78):cousins?84:core?104:138;
+   separate(a,b,a.radius+b.radius+gap*(compact?.75:1))
   }
  }
  // The central axis of a couple is a boundary only for its own two subtrees.
  // Ancestors further up may share columns with descendants on their side.
  const anchor=of.get(parents(home).find(i=>vis.has(i)))||self;
+ const mainFamily=new Set([home]);
+ for(const q of mainFamily)for(const [,list] of relatives(q))for(const i of list)mainFamily.add(i);
  for(const {u,around} of forks){
   for(const v of around){
-   if(u!==anchor&&(!v.direct||v.row!==u.row-1))continue;
+   if(u!==anchor||!v.members.some(i=>mainFamily.has(i)))continue;
    const space=v.radius+(compact?38:60)+Math.max(0,-v.row-2)*(compact?13:22);
    if(v.rank<u.rank)separate(v,u,space);else separate(u,v,space)
   }
  }
  for(const f of data){
   f.row=f.c.length?of.get(f.c[0]).row:of.get(f.p[0]).row+1;
-  f.shelf=!!of.get(f.c[0])?.shelf;
+
   f.c.sort((a,b)=>of.get(a).rank-of.get(b).rank);
  }
  // Keep the entire horizontal rail clear of its neighbours, including
  // the vertical drops at either end. Rank determines the safe direction.
  for(const r of rows.keys()){
-  const groups=data.filter(f=>f.row-(f.shelf?.5:0)===r&&f.c.length&&f.p.length)
-   .sort((a,b)=>of.get(a.p[0]).rank-of.get(b.p[0]).rank);
+  const groups=data.filter(f=>f.row===r&&f.c.length&&f.p.length)
+   .sort((a,b)=>of.get(a.c[0]).rank-of.get(b.c[0]).rank||offset(a.c[0])-offset(b.c[0]));
   for(let n=1;n<groups.length;n++){
    const a=groups[n-1],b=groups[n],last=a.c.at(-1),first=b.c[0];
    const left=of.get(a.p[0]),right=of.get(b.p[0]);
    const gap=(compact?40:76)+Math.abs(r)*9;
-   if(left.rank<of.get(first).rank)separate(left,of.get(first),gap-offset(first));
-   if(of.get(last).rank<right.rank)separate(of.get(last),right,gap+offset(last))
+   if(left.rank>right.rank||of.get(last).rank>of.get(first).rank){(left.direct?b:a).inward=true;continue} // An inward cousin group crosses on its own track.
+   separate(left,of.get(first),gap+mean(a.p.map(offset))-offset(first));
+   separate(of.get(last),right,gap+offset(last)-mean(b.p.map(offset)))
   }
  }
- // Reserve the vertical stem of every main couple crossing an upper lane.
- for(const f of data.filter(t=>t.shelf)){
-  const origin=of.get(f.p[0]);
-  for(const g of data.filter(t=>t.row===f.row&&!t.shelf&&t.p.length&&t.c.length)){
-   const trunk=of.get(g.p[0]);
-   for(const id of f.c){
-    const u=of.get(id),d=u.radius+(compact?34:60);
-    if(origin.rank<trunk.rank)separate(u,trunk,d);else separate(trunk,u,d)
-   }
-  }
+ gaps.clear();
+ for(const r of rows.keys()){
+  const breadth=y=>Math.max(0,...data.filter(f=>f.row===y).map(f=>f.c.length));
+  const wide=Math.max(breadth(r),breadth(r-1));
+  const special=all&&bridges.some(b=>Math.max(of.get(b.fromId).row,of.get(b.toId).row)===r);
+  const gap=all?Math.max(special?264:0,146+Math.min(9,wide)*17+(wide>=7?50:0)):104;
+  gaps.set(r,Math.round(gap*(compact?.8:1)));
  }
  const x=id=>of.get(id).x+offset(id);
- const floor=u=>Math.max(-Infinity,...u.before.map(([a,d])=>a.x+d));
- const ceiling=u=>Math.min(Infinity,...u.after.map(([b,d])=>b.x-d));
- const forward=ordered.slice(anchor.rank+1),back=ordered.slice(0,anchor.rank).reverse();
- for(const u of back)u.x=-Infinity;
- for(const u of forward)if(u!==self)u.x=Math.max(0,floor(u));
- for(const u of back)u.x=Math.min(0,ceiling(u));
- // Relax within the fixed order. Short vertical drops for single children,
- // centred sibling rails for large families, and an unmoving origin.
- const target=new Map(ordered.map(u=>[u,[]]));
- for(const f of data)if(f.c.length&&f.p.length){
-  const parent=of.get(f.p[0]);
-  target.get(parent).push(()=>mid(f.c.map(x))-mean(f.p.map(offset)));
-  for(const [n,id] of f.c.entries()){
-   const u=of.get(id);
-   target.get(u).push(()=>mean(f.p.map(x))+(n-(f.c.length-1)/2)*(cardW+64)-offset(id))
-  }
+ // Solve the row clearances and the centring equations together. Each
+ // constraint moves its free endpoints by the smallest possible amount.
+ const rules=[],goals=[];
+ function rule(terms,goal=0,inequality=false,soft=false){
+  const coefs=new Map();
+  for(const [u,k] of terms)if(u!==anchor&&u!==self)coefs.set(u,(coefs.get(u)||0)+k);
+  const vars=[...coefs].filter(([,k])=>k);
+  const den=vars.reduce((sum,[,k])=>sum+k*k,0);
+  if(!den)return;
+  (soft?goals:rules).push((weight=1)=>{
+   let amount=goal;
+   for(const [u,k] of vars)amount-=k*u.x;
+   if(inequality&&amount<0)return 0;
+   for(const [u,k] of vars)u.x+=amount*k/den*weight;
+   return Math.abs(amount);
+  });
  }
- const reverse=ordered.slice().reverse();
- for(let pass=0;pass<30;pass++){
-  for(const u of pass%2?reverse:ordered){
-   if(u===anchor||u===self)continue;
-   const aims=target.get(u);
-   if(aims.length)u.x=Math.max(floor(u),Math.min(ceiling(u),mean(aims.map(fn=>fn()))));
-  }
- }
- // Translate a half as a whole so cousins stay aligned after balancing.
+ for(const u of ordered)for(const [v,d] of u.after)rule([[v,1],[u,-1]],d,true);
+ const eq=(a,b,d,soft)=>rule([[a,-1],[b,1]],d,false,soft);
  if(anchor.members.length===2){
   const [left,right]=anchor.members.map(id=>of.get(parents(id)[0]));
-  if(left&&right){
-   const span=Math.max(-left.x,right.x);
-   const dl=-span-left.x,dr=span-right.x;
-   for(const u of forward)if(relativesAbove.has(u))u.x+=dr;
-   for(const u of back)if(relativesAbove.has(u))u.x+=dl;
+  if(left&&right)rule([[left,1],[right,1]]);
+ }
+ for(const family of data){
+  const {p,c}=family;
+  if(!p.length||!c.length)continue;
+  const u=of.get(p[0]),first=c[0],last=c.at(-1);
+  const x0=mean(p.map(offset));
+  if(c.length>=7){
+   // Share the remaining width among the outer children, including partners.
+   const units=c.slice(1).map(id=>of.get(id));
+   for(let i=1;i<units.length-1;i++){
+    const [a,b,t]=units.slice(i-1,i+2);
+    rule([[a,1],[b,-2],[t,1]],t.radius-a.radius);
+   }
+  }
+  if(c.length===1&&(u.row<-7||u.row===-7&&p.length===2&&!sharedSiblings(first).length))eq(u,of.get(first),x0-offset(first),false);
+  const shared=data.some(g=>g!==family&&g.c.length&&g.p.some(id=>p.includes(id)));
+  const crossing=data.some(g=>g.row===family.row&&g.inward&&g.p.some(id=>p.some(q=>sibs(q).includes(id))));
+  const exact=c.length>1&&!family.inward&&(!crossing||c.length>=3)&&(!shared||p.length===2&&u.direct&&c.length>2);
+  rule([[u,1],[of.get(first),-.5],[of.get(last),-.5]],(offset(first)+offset(last))/2-x0,false,!exact);
+ }
+ for(const units of rows.values()){
+  for(let n=1;n<units.length;n++){
+   const a=units[n-1],b=units[n],d=a.after.find(([q])=>q===b)?.[1];
+   if(!d)continue;
+   const siblings=a.members.some(q=>sibs(q).some(s=>of.get(s)===b));
+   const together=a.members.some(i=>b.members.some(j=>fam(i)&&fam(i)===fam(j)&&parents(i).some(p=>of.get(p)?.direct)));
+   const small=together&&!a.members.concat(b.members).some(i=>by(i).possibleParent)&&(a.direct||b.direct||a.members.some(q=>parents(q).some(t=>children(t).some(j=>of.get(j)?.direct))))&&a.members.some(i=>parents(i).some(p=>children(p).length<=3&&children(p).filter(j=>children(j).length).length<=1));
+   if(siblings||a.direct&&b.direct)eq(a,b,d,!small&&!a.members.some(q=>data.some(f=>f.inward&&f.c.includes(q))));
+   if(a.row===-2&&b.direct&&!a.direct&&of.get(parents(a.members[0])[0])?.rank>of.get(parents(b.members[0])[0])?.rank)eq(a,b,d,false);
+   if(a.members.some(i=>fam(i)?.children.length>=7)&&siblings)eq(a,b,d+cardW*.22,true);
+
+
   }
  }
- // Centre the parent stem on the outermost children. Move the entire
- // upper branch with it, keeping every clearance across its boundary.
- const stems=data.filter(f=>f.c.length>1&&f.p.length).sort((a,b)=>b.row-a.row);
- const movable=stems.map(f=>({f,u:of.get(f.p[0])}))
-  .filter(({u})=>u!==anchor&&u!==self&&u.row<-1)
-  .map(({u,f})=>({f,group:new Set(u.branch||[u])}));
- function shiftGroup(group,dx){
-  for(const v of group){
-   for(const [a,d] of v.before)if(!group.has(a))dx=Math.max(dx,a.x+d-v.x);
-   for(const [b,d] of v.after)if(!group.has(b))dx=Math.min(dx,b.x-d-v.x);
-  }
-  if(Math.abs(dx)<.01)return false;
-  for(const v of group)v.x+=dx;
-  return true;
+ for(const r of rows.keys()){
+  const a=rows.get(r);
+  let x=0;
+  for(const u of a.filter(q=>q.rank>anchor.rank&&q!==self)){x+=u.radius+40;u.x=x;x+=u.radius+40}
+  x=0;
+  for(const u of a.filter(q=>q.rank<anchor.rank).reverse()){x-=u.radius+40;u.x=x;x-=u.radius+40}
  }
- // A neighbouring branch can release room on the next sweep.
- for(let pass=0;pass<=movable.length;pass++){
-  let changed=false;
-  for(const {f,group} of movable){
-   if(shiftGroup(group,mid(f.c.map(x))-mean(f.p.map(x))))changed=true;
-  }
-  if(!changed)break;
- }
- // When the parent is pinned by another branch, spread free siblings
- // towards the open side without displacing a couple with descendants.
- for(const {f} of movable){
-  const centre=mean(f.p.map(x)),xs=f.c.map(x),delta=centre-mid(xs);
-  if(Math.abs(delta)<.01)continue;
-  const list=delta>0?f.c.slice().reverse():f.c;
-  // An outer sibling with a family can move together with that entire
-  // family. Never pull a direct ancestor or the home group off its axis.
-  const edge=of.get(list[0]);
-  if(!edge.direct&&edge!==self&&edge.members.some(i=>children(i).some(c=>vis.has(c)))){
-   const group=new Set([edge]);
-   for(const unit of group)for(const member of unit.members)
-    for(const c of children(member))if(vis.has(c))group.add(of.get(c));
-   if(![...group].some(v=>v.direct||v===self))shiftGroup(group,2*delta);
-   continue;
-  }
-  const fixed=x(list.at(-1)),step=2*(centre-fixed)/(list.length-1);
-  for(const [i,id] of list.entries()){
-   const v=of.get(id);
-   if(v.direct||v===self||v.members.some(k=>children(k).some(c=>vis.has(c))))break;
-   const aim=fixed+step*(list.length-1-i)-offset(id);
-   v.x=Math.max(floor(v),Math.min(ceiling(v),aim));
-  }
- }
- // Bring a lone cousin onto the main row when the adjacent gap fits.
- for(const f of data){
-  if(!f.shelf||f.c.length!==1||!f.p.length)continue;
-  const child=of.get(f.c[0]),parent=of.get(f.p[0]);
-  if(child.members.length!==1||child.direct||children(f.c[0]).length||fam(f.c[0])?.separateLane)continue;
-  const peers=data.filter(g=>!g.shelf&&g.row===f.row&&g.c.length&&g.p.some(id=>f.p.some(q=>siblings(q).includes(id))));
-  if(peers.length!==1)continue;
-  const g=peers[0],dir=parent.rank<of.get(g.p[0]).rank?-1:1;
-  const near=of.get(dir<0?g.c[0]:g.c.at(-1));
-  const dest=near.x+dir*(near.radius+child.radius+(compact?56:84));
-  if(ordered.some(u=>u!==child&&u.row===f.row&&!u.shelf&&Math.abs(u.x-dest)<u.radius+child.radius+34))continue;
-  const stem=mean(f.p.map(x));
-  const lo=Math.min(stem,dest),hi=Math.max(stem,dest);
-  if(data.some(k=>k!==f&&k.row===f.row&&!k.shelf&&k.c.length&&Math.max(...k.c.map(x),mean(k.p.map(x)))+16>=lo&&Math.min(...k.c.map(x),mean(k.p.map(x)))-16<=hi))continue;
-  // Keep the couple close to their child, without displacing other families.
-  if(!parent.direct&&parent.members.length===f.p.length&&parent.members.every(i=>children(i).length===1)&&!parent.members.some(i=>mates(i).some(m=>!vis.has(m)))){
-   const aim=Math.max(floor(parent),Math.min(ceiling(parent),dest));
-   if(aim>=lo&&aim<=hi)parent.x=aim;
-  }
-  child.x=dest;child.shelf=false;f.shelf=false;
+ for(let pass=0;pass<3100;pass++){
+  if(pass<640)for(const apply of goals)apply(.36*(1-pass/640));
+  let residual=0;
+  for(const apply of rules)residual=Math.max(residual,apply(1.60));
+  if(pass>640&&residual<.025)break;
  }
  positions.clear();
- for(const id of vis)positions.set(id,{x:Math.round(x(id)*2)/2,row:of.get(id).row,shelf:!!of.get(id).shelf});
+ for(const id of vis)positions.set(id,{x:Math.round(x(id)*2)/2,row:of.get(id).row,});
  edges=data;
- updateCounts(new Set(ordered.map(u=>u.row)).size)
+ if(all)lastMap={ids:vis,width:cardW,positions:[...positions].map(([id,p])=>[id,{...p}]),edges,gaps:new Map(gaps),gens:rows.size};
+ updateCounts(rows.size)
 }
 
 let kin;
@@ -300,13 +313,19 @@ function classify(id){
   found.delete(id);return found
  }
  const up=walk(parents),down=walk(children),direct=new Set([...up,...down]);
+ const documented=walk(q=>parents(q).filter(n=>!possibleParent(n,q)&&!by(n).inferred));
+ const tentative=new Set([...up].filter(i=>!documented.has(i)));
  const related=new Set([id]);
- for(let q of related)for(let [,ids] of relatives(q))for(let n of ids)related.add(n);
+ for(let q of related){
+  for(let [,ids] of relatives(q))for(let n of ids)related.add(n);
+  for(const n of across(q))related.add(n);
+ }
  const others=[...related].filter(q=>q!==id&&!direct.has(q));
- return {up,down,direct,others,related}
+ return {up,down,direct,others,related,tentative}
 }
 function kindText(id){
  if(id===root)return 'В центре дерева';
+ if(kin.tentative.has(id))return 'Возможная линия предков';
  if(kin.up.has(id))return 'Прямая линия · Предок';
  if(kin.down.has(id))return 'Прямая линия · Потомок';
  if(!kin.related.has(id))return 'Отдельная ветвь · откройте на дереве';
@@ -316,11 +335,11 @@ function kindText(id){
 }
 function updateCounts(gens){
  const n=kin.related.size,anc=kin.up.size,all=mode==='all';
- const count=all?n+' '+word(n,'человек','человека','человек'):anc+' '+word(anc,'прямой предок','прямых предка','прямых предков');
+ const count=all?n+' '+word(n,'человек','человека','человек'):anc+' '+word(anc,'предок','предка','предков');
  $('#count').innerHTML=count+'<b></b>'+gens+' '+word(gens,'поколение','поколения','поколений')+(db.example?'<b></b>Пример':'')+icon('more');
- const guessed=[...kin.up].filter(i=>by(i).inferred).length;
- if(guessed&&!all)$('#count').insertAdjacentHTML('beforeend','<span class="hypothesisCount">Из них по отчеству — '+guessed+'</span>');
- $('#count').title='Состав дерева. В центре — '+nick(by(root))+(guessed?'. Предков по отчеству — '+guessed:'');
+ const guessed=kin.tentative.size;
+ if(guessed&&!all)$('#count').insertAdjacentHTML('beforeend','<span class="hypothesisCount">Из них по версии — '+guessed+'</span>');
+ $('#count').title='Состав дерева. В центре — '+nick(by(root))+(guessed?'. Возможных предков — '+guessed:'');
  $('#lineCount').textContent=anc;$('#allCount').textContent=n;
  $('#branches').hidden=!all;
  $('#directCount').textContent=kin.direct.size;$('#otherCount').textContent=kin.others.length;
@@ -335,7 +354,7 @@ function showBreakdown(group){
  if(all)html+='<p class="minor">Всего в дереве '+db.people.length+' '+word(db.people.length,'человек','человека','человек')+'. С известным именем или фамилией — '+names+'. В число предков сам человек не входит.</p>';
  const guesses=db.people.filter(t=>t.inferred&&(all||(parts?kin.direct.has(t.id):kin.others.includes(t.id)))).length;
  if(guesses)html+='<p class="minor">Записей по отчеству — '+guesses+'. Они отмечены знаком «?» и требуют проверки.</p>';
- if(parts)html+=block('Прямые предки',[...kin.up])+block('Прямые потомки',[...kin.down]);
+ if(parts)html+=block('Прямые предки',[...kin.up].filter(i=>!kin.tentative.has(i)))+block('Возможная линия предков',[...kin.tentative])+block('Прямые потомки',[...kin.down]);
  if(others)html+=block('Другие ветви',kin.others);
  if(all)html+=block('Связь пока не указана',db.people.map(p=>p.id).filter(i=>!kin.related.has(i)));
  if(!all&&!(parts?kin.direct.size:kin.others.length))html+='<p class="minor">В этой группе пока нет записей.</p>';
@@ -387,7 +406,7 @@ function collectBranches(){
   }
   colors.set(name,name?'--paper:hsl('+hue+' 50% 90%);--letter:hsl('+hue+' 53% 23%);--branch:hsl('+hue+' 44% 42%)':'--paper:#efeee8;--letter:#67685f;--branch:#93958a')
  }
- 
+
  for(const [id,name] of branchesById){
   const p=by(id),obj={name,style:colors.get(name)};
   if(p.sex==='F'&&p.wed==='Y'){
@@ -401,6 +420,12 @@ function collectBranches(){
   branchesById.set(id,obj)
  }
 
+}
+function compactLabel(p){
+ const first=p.noGiven?'Имя не установлено':p.given.split(' ')[0]||p.label||'Имя неизвестно';
+ const label=first.split(' ').map(s=>s.length).reduce((a,b)=>Math.max(a,b),0);
+ const size=Math.min(52,cardW*1.36/label);
+ return '<span class="short-name" aria-hidden="true" style="font-size:'+size+'px">'+esc(first)+'</span>'
 }
 function branchLabel(id){
  const halves=branchesById.get(id).halves;
@@ -483,6 +508,7 @@ function refreshLabels(){
  ink.setProperty('--stripe',Math.min(16,Math.max(4,3.8/z)).toFixed(2)+'px');
  sky.classList.toggle('initials',z<.225);
  sky.classList.toggle('family-view',z<.335);
+ sky.classList.toggle('names-only',z>=.155&&z<.435);
  if(level===lastDetailScale)return;
  lastDetailScale=level;
  const detail=ramp(.769,.81,level),photo=ramp(.426,.47,level);
@@ -523,12 +549,10 @@ function measureRows(){
  const minRow=Math.min(...[...positions.values()].map(q=>q.row));
  const maxRow=Math.max(...[...positions.values()].map(q=>q.row));
  const ys=new Map([[0,0]]);
- const shelves=new Set(edges.filter(f=>f.shelf).map(f=>f.row));
- const extra=r=>shelves.has(r)?h+44:0;
- for(let r=0;r>minRow;r--)ys.set(r-1,ys.get(r)-h-rowGap(r)-extra(r));
- for(let r=1;r<=maxRow;r++)ys.set(r,ys.get(r-1)+h+rowGap(r)+extra(r));
+ for(let r=0;r>minRow;r--)ys.set(r-1,ys.get(r)-h-rowGap(r));
+ for(let r=1;r<=maxRow;r++)ys.set(r,ys.get(r-1)+h+rowGap(r));
  for(const pt of positions.values()){
-  pt.h=h;pt.y=ys.get(pt.row)-(pt.shelf?extra(pt.row)+rowGap(pt.row)*.32:0)
+  pt.h=h;pt.y=ys.get(pt.row);
  }
  for(const el of cards){
   const pt=positions.get(el.dataset.id);
@@ -553,8 +577,8 @@ function planWires(){
   return {...f,x,y,left,right,k,rail:(high+low)/2,from:f.p.length===2?y+11:floor,to:low}
  });
  // Disjoint horizontal spans use the same height. A shared interval uses separate lanes.
- for(const level of new Set(routes.map(a=>a.row-(a.shelf?.5:0)))){
-  const group=routes.filter(a=>a.row-(a.shelf?.5:0)===level).sort((a,b)=>a.x-b.x);
+ for(const level of new Set(routes.map(a=>a.row))){
+  const group=routes.filter(a=>a.row===level).sort((a,b)=>a.x-b.x);
   const sorted=group.filter(a=>a.c.length);
 
   const packed=[];
@@ -570,19 +594,25 @@ function planWires(){
     if(!a.p.length||a.x<mid(a.c.map(id=>pos(id).x)))lanes.unshift(a);
     else lanes.push(a);
    }
-   const pitch=Math.min(26,(rowGap(level)-30)/(lanes.length-1));
+   const pitch=Math.min(72,(rowGap(level)-70)/(lanes.length-1));
    lanes.forEach((a,i)=>a.rail+=(i-(lanes.length-1)/2)*pitch);
   }
  }
  return routes
 }
 // Each family has one trunk and one sibling bar. Render only the selected arms when following a path.
+// Snap close taps onto one vertical. This avoids two tiny opposing
+// bends while keeping the attachment inside the child's top edge.
+function tapX(f,id){
+ const x=pos(id).x;
+ return Math.abs(x-f.x)<Math.min(52,cardW/4)?f.x:x;
+}
 function branchGeometry(a,ports=null){
  const {x,y,from,to,rail}=a;
  let d='',marks='';
  const pair=a.p.length===2,pa=ports?a.p.filter(id=>ports.includes(id)):a.p;
  const ch=ports?a.c.filter(id=>ports.includes(id)):a.c;
- const xs=ch.map(id=>pos(id).x).sort((a,b)=>a-b);
+ const xs=ch.map(id=>tapX(a,id)).sort((a,b)=>a-b);
  if(pair&&pa.length){
   for(const id of pa){
    let X=pos(id).x;
@@ -605,19 +635,43 @@ function branchGeometry(a,ports=null){
  const joint=xs.map(cx=>stem(cx,to,-1));
  if(pa.length)joint.push(stem(x,from,1));
  if(hi>lo)d+='M'+Math.min(...joint)+' '+rail+'H'+Math.max(...joint);
- if(xs.length>1&&pa.length)marks+=circle(x,rail,5);
- for(let cx of xs){
-  if(cx>lo&&cx<hi&&cx!==x)marks+=circle(cx,rail,4.2);
-  marks+=circle(cx,to,3.3)
- }
  return {d,marks}
 }
+// The two routes to a stepson enter on separate ports. They do not
+// share the heart of a couple, or a junction with the biological rail.
+function householdLink(a){
+ const [older,younger]=a.p.slice().sort((i,j)=>pos(i).y-pos(j).y);
+ const top=pos(older),low=pos(younger),guess=a.bridge.kind==='guess';
+ const start=top.y+top.h/2,end=low.y-low.h/2;
+ const dir=low.x>=top.x?1:-1,x1=top.x+cardW*.24*dir,x2=low.x+cardW*(guess?.23:-.23);
+ const r=Math.min(19,Math.abs(x2-x1)/3),s=Math.sign(x2-x1),y=blend(start,end,guess?.23:.77);
+ const d='M'+x1+' '+start+' V'+(y-r)+' q0 '+r+' '+(s*r)+' '+r+' H'+(x2-s*r)+' q'+(s*r)+' 0 '+(s*r)+' '+r+' V'+end;
+ const title=guess?'Возможный отец':'Отчим и пасынок';
+ const cx=blend(x1,x2,guess?.54:.68),w=guess?220:210;
+ return '<g class="household '+(guess?'guess':'step')+'"><title>'+title+'</title><path class="halo" d="'+d+'"/><path class="wire" d="'+d+'"/>'+
+  '<g class="bond" transform="translate('+cx+' '+y+')"><rect x="'+(-w/2)+'" y="-19" width="'+w+'" height="38" rx="19"/><text y="7" text-anchor="middle">'+title+'</text></g></g>';
+}
 function inkRoute(a,ports){
+ if(a.bridge)return householdLink(a);
  const {d,marks}=branchGeometry(a,ports);
- return '<path class="halo" d="'+d+'"/><path class="wire" d="'+d+'"/>'+marks
+ let out='<path class="halo" d="'+d+'"/><path class="wire" d="'+d+'"/>';
+ for(const id of a.c){
+  if(ports&&!ports.includes(id))continue;
+  const uncertain=a.p.some(p=>possibleParent(p,id)||by(p).inferred);
+  if(!uncertain)continue;
+  const x=tapX(a,id),top=a.rail+18,end=a.to;
+  const part='M'+x+' '+top+' V'+end;
+  out+='<path class="halo" d="'+part+'"/><path class="wire maybe" d="'+part+'"/>'+
+   '<g class="query" transform="translate('+x+' '+(end-24)+')"><title>Родство требует проверки</title><circle r="15"/><text y="7" text-anchor="middle">?</text></g>';
+ }
+ return out+marks;
 }
 function wires(){
  links=planWires();
+ for(const bridge of bridges){
+  const pair=[bridge.fromId,bridge.toId];
+  if(pair.every(pos))links.push({k:links.length,p:pair,c:[],bridge});
+ }
  $('#links').innerHTML=links.map(a=>'<g class="knot" data-group="'+a.k+'" style="'+wireColor(a)+';color:var(--branch)">'+inkRoute(a)+'</g>').join('')+'<g id="traced"></g>'
 }
 function routeTo(id){
@@ -638,13 +692,14 @@ function routeTo(id){
  return steps
 }
 function relation(s){
+ if(s.f.bridge)return s.from===s.f.bridge.fromId?s.f.bridge.label:s.f.bridge.back;
  const child=s.f.c.includes(s.to),startChild=s.f.c.includes(s.from);
  const sex=by(s.to).sex;
  if(s.f.coParentsOnly&&!child&&!startChild)return 'Связь по детям';
  if(s.f.divorced&&!child&&!startChild)return sex==='M'?'Бывший муж':'Бывшая жена';
- if(startChild&&!child&&(by(s.to).inferred||possibleParent(s.to,s.from)))return 'Возможный отец';
+ if(startChild&&!child&&(by(s.to).inferred||possibleParent(s.to,s.from)))return sex==='F'?'Возможная мать':'Возможный отец';
  if(child&&!startChild&&possibleParent(s.from,s.to))return sex==='F'?'Возможная дочь':'Возможный сын';
- if(child&&startChild&&by(s.from).possibleParent&&by(s.from).possibleParent===by(s.to).possibleParent)return sex==='F'?'Возможная сестра':'Возможный брат';
+ if(child&&startChild&&(by(s.from).possibleParent||by(s.to).possibleParent))return sex==='F'?'Возможная сестра':'Возможный брат';
  const label=child?(startChild?['Брат','Сестра','Брат или сестра']:['Сын','Дочь','Ребёнок']):
   (startChild?['Отец','Мать','Родитель']:['Партнёр','Партнёрша','Партнёр']);
  return label[sex==='M'?0:sex==='F'?1:2]
@@ -745,7 +800,7 @@ function returnView(home=false){
  if(D.open)dismiss();
  const v=home?branchViews[0]:branchViews.pop();
  if(home)branchViews.length=0;
- if(!v){root=db.start;mode='line';draw();fit(true);return}
+ if(!v){root=db.start;mode='all';draw();fit(true);return}
  root=v.root;mode=v.mode;draw();
  if(v.trail)trace(v.trail);
  stopZoom();
@@ -760,27 +815,56 @@ function visitBranch(id){
  mode='all';draw();
  center(id,sky.clientWidth<600?.78:.92);
 }
+// These shortcuts only move the camera. The complete canvas stays intact.
+const scenes={
+ archip:[...classify('I131').down,'I130','I131','I121','I67','I133','I129','I154','I156','I151'],
+ babkin:['I107','I108','I133','I67','I104','I105','I106','I103'],
+ children:['I37','I62',...children('I37'),...children('I37').flatMap(children)],
+ alimov:['I10','I33','I11','I34','I35','I43','I54','I55'],
+ filat:['I67','I104',...children('I67')]
+};
+function visitScene(key){
+ if(D.open)dismiss();
+ rememberView();root=db.start;mode='all';draw();
+ const w=sky.clientWidth,h=sky.clientHeight;
+ let points=scenes[key].map(pos).filter(Boolean);
+ const width=pts=>Math.max(...pts.map(q=>q.x))-Math.min(...pts.map(q=>q.x))+cardW+80;
+ // At phone widths start on the two people named by the shortcut.
+ if(w<980&&w/width(points)<.345){
+  const pair={archip:['I107','I109','I111'],babkin:['I107','I67'],children:['I37','I62'],alimov:['I10','I33','I11'],filat:['I67','I104']};
+  points=pair[key].map(pos);
+ }
+ const top=Math.min(...points.map(q=>q.y-q.h/2)),bottom=Math.max(...points.map(q=>q.y+q.h/2));
+ z=clamp(Math.min(.94,w/width(points),(h-24)/(bottom-top+50)));
+ tx=w/2-mid(points.map(q=>q.x))*z;ty=h/2-(top+bottom)*z/2;paint();
+}
 function branchMenu(){
  const jump=(id,title,sub)=>'<button class="row branch-choice" data-visit="'+id+'">'+avatar(by(id))+'<span><strong>'+esc(title)+'</strong><small>'+esc(sub)+'</small></span>'+icon('more')+'</button>';
  let html='<button class="row branch-home" data-go="returnHome">'+icon('back')+(branchViews.length?'К моей ветке · прежний вид':'К началу дерева')+'</button>';
  if(branchViews.length>1)html+='<button class="row" data-go="backView">'+icon('back')+'На шаг назад</button>';
- html+='<h3>Бабкины · Осинов Куст</h3>'+
+ html+='<h3>На основном дереве</h3>'+
+ '<div class="scene-list"><button data-go="babkin">Архип и Филат</button><button data-go="archip">Вся семья Архипа</button><button data-go="filat">Дети Филата</button><button data-go="children">Девять детей Бабкиных</button><button data-go="alimov">Алимовы и Глазуновы</button></div>'+
+ '<p class="minor">Прямые предки выделены зелёной рамкой. Пунктир с вопросом отмечает предполагаемое родство. Связь с отчимом подписана отдельно.</p>'+
+ '<h3>Бабкины · Осинов Куст</h3>'+
  jump('I37','Иван и Прасковья','Семья Бабкиных · начало XX века')+
  jump('I65','Афанасий Иванович','Брат Ивана · родился в 1900 году')+
  jump('I67','Филат и Матрёна','Вместе в ведомости 1848 года')+
  '<h3>Семья отчима Филата</h3>'+
- jump('I107','Архип Панкратович','Отчим Филата · перейти в отдельную ветвь')+
+ jump('I107','Архип Панкратович','Отчим Филата · двор № 17 в 1858 году')+
+ jump('I131','Игнат Андреевич','Отец Панкрата, Ивана и Аникея · 1811 год')+
  jump('I109','Панкрат и Прасковья','Родители Архипа · двор № 57 в 1816 году')+
  jump('I111','Матвей и Татьяна','Венчание в феврале 1850 года')+
  jump('I116','Иван Игнатович и Федора','Брат Панкрата и его жена')+
+ jump('I133','Иван Игнатович · запись 1822 года','Возможный отец Филата. Сверить с ревизией')+
  jump('I123','Аникей Игнатович','Брат Панкрата · ревизия 1816 года')+
- '<h3>Возможное родство</h3><section class="kin-lead"><strong>Бабкины · дворы № 46–48</strong><p>Общий отец пока не установлен. Ищем записи о рождении Ивана и Григория у Филата и Матрёны.</p>'+
+ '<h3>Возможное родство</h3><section class="kin-lead"><strong>Бабкины · дворы № 46–48</strong><p>В венчании Григория назван его отец Феофилакт Иванов Бабкин. Родство Ивана с Григорием вероятно. Фёдор может оказаться повторным чтением имени Феодосия.</p>'+
  jump('I102','Григорий · двор № 46','Возможный брат Ивана')+
  jump('I63','Иван · двор № 47','Сопоставить отчества Филатов и Феофилактов')+
  jump('I103','Фёдор · двор № 48','Проверить имя по метрике и состав двора')+'</section>'+
- '<section class="kin-lead"><strong>Стариковы · Старяковы</strong><p>В венчании 1909 года у Прасковьи читается Дмитриевна, в записях детей — Васильевна. Проверить рождение № 144 за 1890 год и брак Василия Старикова с Ириной.</p>'+
+ '<section class="kin-lead"><strong>Стариковы · Старяковы</strong><p>В венчании 1909 года у Прасковьи читается Дмитриевна, в записях детей — Васильевна. Венчание Василия и Ирины найдено. Их родство с Прасковьей ещё проверяется.</p>'+
  jump('I62','Прасковья · жена Ивана','Девичья фамилия требует сверки')+
- jump('I68','Василий · семейная версия','Имя предполагается по отчеству. Личность отца не установлена.')+'</section>';
+ jump('I68','Василий и Ирина','Венчание № 39 в 1889 году')+
+ jump('I165','Филипп Никифорович','Дмитрий в ревизиях 1850 и 1858 годов.')+'</section>';
  dialog('Ветви семьи',html);
 }
 
@@ -800,7 +884,7 @@ function draw(){
  const subtitle=[p.occupation,p.caption].filter(Boolean).join(" · "),years=dates(p),type=active?'focus':kin.direct.has(id)?'direct':'other';
  const text=cardText(p);
  const detail=[label,p.reconstructed,branchesById.get(id).legend||(branchesById.get(id).name?'Ветвь '+branchesById.get(id).name:'Ветвь не установлена'),missingMiddle(p),subtitle,years,p.memorial,p.inferred?'Предположение по отчеству':'',kindText(id)].filter(Boolean).join(', ');
- html+='<div data-id="'+id+'" class="node '+type+(p.inferred||p.hypothesis?' inferred':'')+(p.memorial?' remembrance':'')+(!p.given&&!p.surname?' unknown':'')+'" style="'+branchesById.get(id).style+';left:'+x+'px"><button class="person '+(p.sex==='F'?'f ':'')+(active?'root':'')+'" data-person="'+id+'" aria-label="'+esc(detail)+'" title="'+esc(detail)+'">'+avatar(p)+'<span class="txt">'+text+'</span>'+branchLabel(id)+(p.inferred?'<span class="assumed" aria-label="Предположение по отчеству">?</span>':'')+'</button>';
+ html+='<div data-id="'+id+'" class="node '+type+(p.inferred||p.hypothesis?' inferred':'')+(p.memorial?' remembrance':'')+(!p.given&&!p.surname?' unknown':'')+'" style="'+branchesById.get(id).style+';left:'+x+'px"><button class="person '+(p.sex==='F'?'f ':'')+(active?'root':'')+'" data-person="'+id+'" aria-label="'+esc(detail)+'" title="'+esc(detail)+'">'+avatar(p)+'<span class="txt">'+text+'</span>'+branchLabel(id)+compactLabel(p)+(p.inferred?'<span class="assumed" aria-label="Предположение по отчеству">?</span>':'')+'</button>';
  if(peers.length)html+='<button class="peers" data-peers="'+id+'" title="Показать братьев и сестёр" aria-label="Братья и сёстры — '+esc(nick(p))+'">'+icon('people')+peers.length+'</button>';
  html+='</div>'
  }
@@ -833,7 +917,12 @@ function fit(open=false){
  const fork=[...positions.entries()].filter(([id,t])=>t.row===-2&&kin.up.has(id));
  if(open&&w>=900&&root===db.start&&fork.length===4){
   const extent=Math.max(...fork.map(([,p])=>Math.abs(p.x)))+cardW/2+54;
-  z=Math.max(mode==='line'?.35:.23,Math.min(.94,w/(2*extent)));
+  z=Math.max(mode==='line'?.35:.49,Math.min(.94,w/(2*extent)));
+  if(mode==='all'&&2*extent*z>w){
+   const parent=pos(parents(root)[0]);
+   z=Math.min(.91,Math.max(.35,(h-70)/(bb.y2-parent.y+parent.h/2)));
+   tx=w/2;ty=(h-(parent.y-parent.h/2+bb.y2)*z)/2;paint();return;
+  }
   const high=Math.min(...[...positions.values()].filter(q=>q.y>=bb.y1&&
       (bb.y2-q.y+q.h/2+24)*z<=h).map(q=>q.y-q.h/2));
   tx=w/2;
@@ -935,7 +1024,20 @@ sky.onpointermove=e=>{
 };
 function end(e){pointers.delete(e.pointerId);if(!pointers.size){sky.classList.remove('grab');if(moving)disarm=Date.now()+240;moving=false}}
 sky.onpointerup=end;sky.onpointercancel=end;
-window.onresize=()=>{const trail=activeTrail;draw();if(trail)trace(trail);else fit(true)};
+let canvasWidth=sky.clientWidth,canvasHeight=sky.clientHeight;
+window.onresize=()=>{
+ const w=sky.clientWidth,h=sky.clientHeight;
+ if(w===canvasWidth&&h===canvasHeight)return;
+ const trail=activeTrail;
+ const nearest=[...positions].reduce((a,b)=>{
+  const distance=p=>Math.hypot(p.x*z+tx-canvasWidth/2,p.y*z+ty-canvasHeight/2);
+  return distance(a[1])<=distance(b[1])?a:b;
+ });
+ const [id,p]=nearest,x=(p.x*z+tx-canvasWidth/2)/cardW,y=(p.y*z+ty-canvasHeight/2)/p.h;
+ canvasWidth=w;canvasHeight=h;draw();
+ if(trail){trace(trail);return}
+ z=clamp(z);tx=w/2+cardW*x-pos(id).x*z;ty=h/2+pos(id).h*y-pos(id).y*z;paint();
+};
 function pointed(target){return target?.closest?.('.node')?.querySelector('[data-person]')?.dataset.person}
 sky.addEventListener('pointerover',e=>{if(!motion&&e.pointerType!=='touch'&&pointed(e.target)!==pointed(e.relatedTarget))peek(pointed(e.target))});
 sky.addEventListener('pointerout',e=>{if(e.pointerType!=='touch'&&pointed(e.target)&&!pointed(e.relatedTarget))peek(null)});
@@ -961,7 +1063,7 @@ function people(){
  const norm=s=>s.toLowerCase().replace(/ё/g,'е');
  function filter(){
  let terms=norm(field.value.trim()).split(/\s+/);
- let list=db.people.filter(p=>terms.every(t=>norm([full(p),nick(p),p.birth,p.place,p.other,p.maiden,p.married,p.occupation,p.notes,p.versionNote,p.caption].join(' ')).includes(t))).sort((a,b)=>a.surname.localeCompare(b.surname,'ru')||a.given.localeCompare(b.given,'ru'));
+ let list=db.people.filter(p=>terms.every(t=>norm([full(p),nick(p),p.birth,p.place,p.other,p.maiden,p.married,p.occupation,p.notes,p.versionNote,p.caption,p.aliases].join(' ')).includes(t))).sort((a,b)=>a.surname.localeCompare(b.surname,'ru')||a.given.localeCompare(b.given,'ru'));
  $('#results').innerHTML=list.map(p=>row(p)).join('')||'<p class="minor">Совпадений нет. Попробуйте часть фамилии.</p>'
  }
  field.oninput=filter;filter();field.focus()
@@ -991,15 +1093,16 @@ function profile(id,follow=false,back=false){
  html+='<button class="row" data-go="branchMenu">'+icon('branch')+'Перейти к другой ветви</button>';
  html+=info.filter(x=>x[1]).map(([a,b])=>'<h3>'+a+'</h3><p>'+esc(b)+'</p>').join('');
  for(const [label,q] of p.extraKin||[])html+='<h3>'+esc(label)+'</h3>'+row(by(q));
- for(let [label,arr] of relatives(id))if(arr.length)html+='<h3>'+label+'</h3>'+arr.map(q=>row(by(q),possibleParent(q,id)?'Возможный отец':possibleParent(id,q)?'Родство требует уточнения':sharedSiblings(id).includes(q)&&(by(id).possibleParent||by(q).possibleParent)?'Родство предположительное':'')).join('');
+ for(let [label,arr] of relatives(id))if(arr.length)html+='<h3>'+label+'</h3>'+arr.map(q=>row(by(q),possibleParent(q,id)?(by(q).sex==='F'?'Возможная мать':'Возможный отец'):possibleParent(id,q)?'Родство требует уточнения':sharedSiblings(id).includes(q)&&(by(id).possibleParent||by(q).possibleParent)?'Родство предположительное':'')).join('');
  if(p.source)html+='<h3>Источники</h3><p class="minor">'+esc(p.source)+'</p>';
  dialog('Карточка',html,previous);D.dataset.card=id
 }
 const actions={
  stats:()=>showBreakdown('all'),
  path:togglePath,
+ ...Object.fromEntries(Object.keys(scenes).map(k=>[k,()=>visitScene(k)])),
  branchMenu,returnHome:()=>returnView(true),backView:()=>returnView(),
- tree:()=>{branchViews.length=0;root=db.start;mode='line';draw();fit(true)},people,search:people,history,
+ tree:()=>{branchViews.length=0;root=db.start;mode='all';draw();fit(true)},people,search:people,history,
  plus:()=>zoomBy(1.18),minus:()=>zoomBy(1/1.18),one:()=>smoothZoom(1),fit:()=>fit($('#sky').classList.contains('overview')),focus:()=>center(root),close:dismiss,
 
 };
@@ -1043,3 +1146,11 @@ document.addEventListener('keydown',e=>{
  if(['=','+'].includes(e.key))actions.plus();if(e.key==='-')actions.minus();if(e.key==='0')actions.fit();
 });
 garden();draw();fit(true);
+function openSceneHash(){
+ const key=location.hash.slice(1);
+ if(Object.hasOwn(scenes,key))visitScene(key);
+}
+if(typeof location!=='undefined'){
+ openSceneHash();
+ window.addEventListener('hashchange',openSceneHash);
+}

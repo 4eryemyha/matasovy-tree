@@ -25,9 +25,9 @@ showMode('all');for(let id of db.people.filter(p=>parents(p.id).some(i=>by(i).se
  assert(p.given);
  if(p.surnameUnknown){
   assert.equal(p.surname,'');assert.equal(p.caption,'Фамилия неизвестна');
-  if(p.revisionChild){
-   assert.deepEqual(parents(id).join(','),'I67,I104');
-   assert(!by('I67').surname && p.source.includes('383/1/3'));
+  if(id==='I134'){
+   assert.equal(parents(id).join(','),'I133');
+   assert(!by('I133').surname && p.source.includes('3/15/225'));
   }else{
   assert(fam(id).coParentsOnly);assert(parents(id).some(i=>by(i).inferred&&!by(i).surname));
   }
@@ -61,6 +61,15 @@ assert(by('I67').extraKin.some(([label,id])=>label==='Отчим'&&id==='I107'))
 assert.equal(parents('I65').join(','),'I63,I64');
 assert.equal(parents('I37').join(','),parents('I65').join(','));
 assert(sharedSiblings('I114').includes('I115'));
+assert.equal(by('I67').surname,'Бабкин');
+assert.equal(parents('I102').join(','),'I67');
+assert.equal(parents('I105').join(','),'I67,I104');
+assert.equal(parents('I106').join(','),'I67,I104');
+assert.equal(parents('I67').length,0);
+assert(!classify('I67').up.has('I133'));
+assert(classify(root).tentative.has('I68'));
+assert(!classify(root).up.has('I107'));
+for(const i of ['I109','I116','I123'])assert(parents(i).includes('I131'));
 const childrenSeen=new Set();
 for(const f of db.fams)for(const id of f.children){
  assert(!childrenSeen.has(id),'Две родительские записи '+id);childrenSeen.add(id)
@@ -99,7 +108,8 @@ for(const w of [320,390,600,768,1920]){
    for(const [other,q] of pts)if(other!==id)assert(Math.abs(q.x-p.x)>=cardW+32||Math.abs(q.y-p.y)>=p.h+32,id+' / '+other);
    if(p.row<-1){
     const path=routeTo(id);
-    assert(Math.sign(p.x)===Math.sign(pos(path[0].to).x),'Неверная сторона '+id);
+    // Step households can occupy free space above the centre without changing sides of the ancestral tree.
+    if(!path.some(s=>s.f.bridge))assert(Math.sign(p.x)===Math.sign(pos(path[0].to).x),'Неверная сторона '+id);
    }
   }
   const rails=links.filter(a=>a.c.length);
@@ -108,6 +118,17 @@ for(const w of [320,390,600,768,1920]){
     const rail=rails.find(a=>a.p.includes(id));
     assert(Math.abs(rail.x-mid(rail.c.map(i=>pos(i).x)))<=.51,'Центр скобки '+id+' / '+w);
    }
+   assert.equal(positions.size,db.people.length);
+   for(const group of [[105,106,103,102,63],[10,33,11,54,55],[107,108,133],children('I37').map(id=>id.slice(1))]){
+    assert.equal(new Set(group.map(n=>pos('I'+n).y)).size,1,'Высота поколения '+group);
+   }
+   for(const a of rails)for(const child of a.c)for(const parent of a.p)
+    assert.equal(pos(child).y-pos(parent).y,pos(child).h+rowGap(a.row));
+   assert(rowGap(pos('I54').row)>rowGap(0)+90);
+   assert(pos('I33').x-pos('I10').x<pos('I55').x-pos('I54').x);
+   assert(pos('I11').x-pos('I10').x<=2*(cardW+85));
+   assert(routeTo('I107').some(s=>relation(s)==='Отчим'));
+   assert(routeTo('I133').some(s=>relation(s)==='Возможный отец'));
    const cousin=pos('I118'),ath=pos('I65'),ivan=pos('I37');
    assert.equal(cousin.y,ath.y);
    assert.equal(cousin.y,ivan.y);
@@ -117,11 +138,19 @@ for(const w of [320,390,600,768,1920]){
    assert(pos('I36').x<pos('I34').x&&pos('I37').x>pos('I35').x);
   }
   for(const a of rails){
-   for(const id of a.c)assert.equal(pos(id).row,a.row);
+   for(const id of a.c){
+    assert.equal(pos(id).row,a.row);
+    const dx=Math.abs(tapX(a,id)-a.x);
+    assert(dx===0||dx>=Math.min(52,cardW/4));
+   }
+   assert(!branchGeometry(a).marks.includes('r="4.2"'));
+   assert(!branchGeometry(a).marks.includes('r="3.3"'));
    for(const id of a.p)assert.equal(pos(id).row,a.row-1);
    for(const b of rails)if(a.row===b.row&&a.k!==b.k){
-    if(a.shelf===b.shelf)assert(a.right+12<b.left||b.right+12<a.left,'Пересечение семей '+a.p+' и '+b.p);
-    if(a.shelf&&!b.shelf)assert(b.x<a.left-cardW/2||b.x>a.right+cardW/2);
+    if(a.right+12>=b.left&&b.right+12>=a.left){
+     assert(a.inward||b.inward,'Необъяснимое пересечение '+a.p+' и '+b.p);
+     assert(Math.abs(a.rail-b.rail)>=40,'Не разделены линии '+a.p+' и '+b.p);
+    }
    }
    for(const [id,p] of pts)if(!a.p.includes(id)&&!a.c.includes(id)){
     if(Math.abs(p.y-a.rail)<p.h/2+6)assert(p.x+cardW/2<a.left||p.x-cardW/2>a.right);
@@ -153,6 +182,18 @@ for(const width of [320,390,768,1280,1920]){
   visitBranch(id);assert(positions.has(id));
   assert(Math.abs(tx+pos(id).x*z-width/2)<.01);
   returnView(true);assert.equal(root,db.start);assert.equal(mode,'line');
+ }
+}
+for(const w of [390,1280,1920,2560]){
+ sky.clientWidth=w;root=db.start;showMode('all');
+ const initial=[tx,ty,z];
+ for(const scene of Object.keys(scenes)){
+  visitScene(scene);
+  assert.equal(positions.size,db.people.length);
+  assert(Number.isFinite(tx+ty+z));
+  if(w>=1280)for(const id of scenes[scene])assert(Math.abs(tx+pos(id).x*z-w/2)+cardW*z/2<w/2,scene+' '+id+' '+w);
+  returnView(true);
+  for(const [i,v] of [tx,ty,z].entries())assert(Math.abs(initial[i]-v)<.01)
  }
 }
 console.log('routes',cnt,db.people.length,db.fams.length);

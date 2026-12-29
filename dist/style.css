@@ -288,3 +288,27 @@ main:has(#lineage:not([hidden])) .hypothesisCount{display:none}
  #branchReturn{font-size:.88rem;min-height:31px;padding:0 10px;margin-bottom:2px}
  .kin-lead .portrait{display:none}
 }
+
+/* Kinship uses the same palette at every zoom level. */
+#sky .wire.maybe,#sky .guess .wire{stroke:#96591c;stroke-dasharray:10 9}
+#sky .household.step .wire{stroke:#59688c;stroke-dasharray:20 10}
+.household.step{color:#485879}
+.household.guess,.query{color:#8e531c}
+.bond rect,.query circle{fill:var(--bar);stroke:currentColor;stroke-width:2}
+.bond text,.query text{font:650 21px var(--sans);fill:currentColor}
+#sky.family-view .bond,#sky.family-view .query{display:none}
+#sky.whole:not(.family-view) .direct .person{border:2px solid #67977b}
+#sky.whole:not(.family-view) .direct.inferred .person{border-style:dashed}
+.scene-list{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.scene-list button,#babkinOpen{pointer-events:auto;background:var(--bar);color:var(--brand);border:1px solid #aebfad;border-radius:10px}
+.scene-list button{font-weight:550;padding:9px 11px;font-size:.94rem}
+.scene-list button:hover,#babkinOpen:hover{background:var(--wash);border-color:var(--brand)}
+.path-tools{gap:10px}
+@media(min-width:881px) and (max-width:1499px){#sky{top:94px;bottom:84px}}
+@media(max-width:1110px){#babkinOpen{display:none}}
+
+.short-name{display:none}
+#sky.names-only .node .person>*:not(.short-name){visibility:hidden}
+#sky.names-only .node .short-name{display:block;position:absolute;inset:50% 4px auto;transform:translateY(-50%);text-align:center;line-height:1;font-family:var(--heading);font-weight:bold}
+#sky.names-only.family-view #nodes .person:has(.surnamePair){background:var(--paper);color:var(--letter);box-shadow:inset 0 0 0 4px var(--branch)}
+#sky.names-only.family-view .query,#sky.names-only.family-view .bond{display:block}
