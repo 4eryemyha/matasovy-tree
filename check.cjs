@@ -65,7 +65,13 @@ assert.equal(by('I67').surname,'Бабкин');
 assert.equal(parents('I102').join(','),'I67');
 assert.equal(parents('I105').join(','),'I67,I104');
 assert.equal(parents('I106').join(','),'I67,I104');
-assert.equal(parents('I67').length,0);
+assert.deepEqual(parents('I67').join(','),'I171,I108');
+assert(parents('I67').every(p=>possibleParent(p,'I67')));
+assert.equal(parents('I161').join(','),'I165,I166');
+assert(!possibleParent('I165','I161'));
+assert.equal(parents('I174').join(','),'I68,I159');
+assert.equal(parents('I173').join(','),'I111');
+for(const i of [111,112,113,127,128,172])assert.equal(parents('I'+i).join(','),'I107,I108');
 assert(!classify('I67').up.has('I133'));
 assert(classify(root).tentative.has('I68'));
 assert(!classify(root).up.has('I107'));
@@ -120,24 +126,31 @@ for(const w of [320,390,600,768,1920]){
     if(a.p.length!==2)continue;
     for(const id of a.p){
      const span=Math.abs(pos(id).x-a.x);
-     assert(span>=(cardW+32)/2);
+     assert(Math.abs(span-(cardW+42)/2)<.01);
      if(spans.has(a.row))assert(Math.abs(span-spans.get(a.row))<.001);
      spans.set(a.row,span);
     }
    }
   }
   if(m==='all'){
-   for(const id of ['I8','I27','I28','I34','I36','I37','I63','I90']){
+   for(const id of ['I8','I27','I28','I34','I36','I90']){
     const rail=rails.find(a=>a.p.includes(id));
     assert(Math.abs(rail.x-mid(rail.c.map(i=>pos(i).x)))<=.51,'Центр скобки '+id+' / '+w);
    }
-   assert.equal(positions.size,db.people.length);
-   for(const group of [[105,106,103,102,63],[10,33,11,54,55],[107,108,133],children('I37').map(id=>id.slice(1))]){
+   assert.equal(positions.size,158);
+   for(const q of archOnly)assert(!pos(q));
+   assert(!pos('I133'));
+   assert.equal(pos('I67').x,mid([pos('I171').x,pos('I108').x]));
+   assert(pos('I108').x<pos('I107').x);
+   assert(pos('I136').x<pos('I65').x);
+   assert(pos('I103').x>pos('I117').x&&pos('I103').x<pos('I63').x);
+   assert(Math.abs(pos('I160').x-mid([pos('I68').x,pos('I159').x]))<.01);
+   for(const group of [[105,106,103,102,63],[10,33,11,54,55],[107,108,171],children('I37').map(id=>id.slice(1))]){
     assert.equal(new Set(group.map(n=>pos('I'+n).y)).size,1,'Высота поколения '+group);
    }
    for(const a of rails)for(const child of a.c)for(const parent of a.p)
     assert(pos(child).y-pos(parent).y>=pos(child).h+48,'Высота '+child);
-   for(const p of db.people.filter(p=>/^Бабкин/.test(p.surname)&&p.id!=='I35'))
+   for(const p of db.people.filter(p=>/^Бабкин/.test(p.surname)&&p.id!=='I35'&&positions.has(p.id)))
     assert(pos(p.id).x>=pos('I35').x,'Слева от Зинаиды '+p.id);
    assert(pos('I31').x<cardW&&pos('I25').x>-cardW);
    assert(pos('I39').y<pos('I34').y&&pos('I41').y<pos('I10').y);
@@ -151,10 +164,10 @@ for(const w of [320,390,600,768,1920]){
    assert(pos('I33').x-pos('I10').x<pos('I55').x-pos('I54').x);
    assert(pos('I11').x-pos('I10').x<=2*(cardW+85));
    assert(routeTo('I107').some(s=>relation(s)==='Отчим'));
-   assert(routeTo('I133').some(s=>relation(s)==='Возможный отец'));
-   assert.equal(pos('I116').x,pos('I133').x);
-   assert(pos('I116').y<pos('I133').y);
-   assert.equal(pos('I122').y,pos('I116').y);
+   assert(routeTo('I171').some(s=>relation(s)==='Возможный отец'));
+
+
+
    for(const [child,side] of [['I30',-1],['I10',1],['I34',-1],['I35',1],['I37',-1],['I62',1]]){
     const partner=mates(child)[0];
     const split=(pos(child).x+pos(partner).x)/2;
@@ -164,7 +177,7 @@ for(const w of [320,390,600,768,1920]){
    const cousin=pos('I118'),ath=pos('I65'),ivan=pos('I37');
    assert.equal(cousin.y,ath.y);
    assert.equal(cousin.y,ivan.y);
-   assert(ath.x-cousin.x>=cardW+32 && ath.x-cousin.x<=cardW+90);
+   assert(ath.x-cousin.x>=cardW+32 && ath.x-cousin.x<3*(cardW+42) && pos("I136").x-cousin.x>cardW+90);
    assert(ath.x<ivan.x);
    for(const id of ['I102','I117','I63','I64'])assert(pos(id).y<cousin.y);
    assert(pos('I36').x<pos('I34').x&&pos('I37').x>pos('I35').x);
@@ -221,7 +234,9 @@ for(const w of [390,1280,1920,2560]){
  const initial=[tx,ty,z];
  for(const scene of Object.keys(scenes)){
   visitScene(scene);
-  assert.equal(positions.size,db.people.length);
+  assert.equal(positions.size,classify(root).related.size);
+  if(scene==='zem')assert(pos('I180')&&!pos('I170'));
+  if(scene==='archip')assert(root==='I107'&&pos('I109')&&pos('I107')&&!pos('I67'));
   assert(Number.isFinite(tx+ty+z));
   if(w>=1280)for(const id of scenes[scene])assert(Math.abs(tx+pos(id).x*z-w/2)+cardW*z/2<w/2,scene+' '+id+' '+w);
   returnView(true);

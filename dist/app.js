@@ -66,7 +66,7 @@ const gaps=new Map();
 const rowGap=row=>gaps.get(row)??(cardW<240?90:116);
 // Place a father on the left and a mother on the right, with a slot for each.
 function ancestorGrid(){
- const pitch=cardW+(cardW<240?44:68),levels=[[root]],slots=new Map();
+ const pitch=cardW+42,levels=[[root]],slots=new Map();
  for(let depth=0;depth<levels.length;depth++){
   const next=[];
   for(const id of levels[depth]){
@@ -91,11 +91,11 @@ function ancestorGrid(){
   const forks=level.filter(id=>slots.has(id));
   const groups=d?[forks.filter(id=>pos(id).x<0),forks.filter(id=>pos(id).x>0)]:[forks];
   for(const [side,list] of groups.entries()){
-   const unit=pitch*(d===0?3:d===1?1.5:d===2?1.2:1);
+   const unit=pitch;
    let inner=0;
    for(const id of side?list:list.slice().reverse()){
     const pair=slots.get(id);
-    const center=d?(side?1:-1)*Math.max(inner+unit,Math.abs(pos(id).x)):0;
+    const center=d?(side?1:-1)*Math.max(inner+unit+pitch*.09,Math.abs(pos(id).x)):0;
     inner=Math.abs(center)+unit;
     for(const [index,parent] of pair.entries())if(parent&&!positions.has(parent))
      positions.set(parent,{x:center+(index-.5)*unit,row:-d-1});
@@ -105,6 +105,25 @@ function ancestorGrid(){
  }
  updateCounts(levels.length);
 }
+// The stepfather's forebears have their own view. Keep the underlying relationships intact.
+let archView=false;
+const archOnly=new Set([109,110,116,119,120,121,122,123,124,125,126,130,131,132].map(n=>'I'+n));
+const archRows=[
+ [-3,-2,[130]],[-2,-2,[131]],[-1,-5,[123]],[-1,-3,[116,122]],[-1,.5,[109,110]],
+ [0,-6.5,[124,125,126,132]],[0,-1,[108,107,119,120,121]],
+ [1,-3,[112,113,129,111,172,127,128]],
+ [2,-3,[154,114,156,115,151,150,173]],[3,-2.5,[155]],[3,-1,[157,158]],[3,1,[152,153]]
+];
+const archIds=new Set(archRows.flatMap(([, ,ns])=>ns.map(n=>'I'+n)));
+function extraLayout(vis,grid=archRows){
+ positions.clear();gaps.clear();
+ for(const [row,start,ns] of grid){
+  gaps.set(row,204);
+  ns.forEach((n,i)=>positions.set('I'+n,{x:(start+i)*(cardW+54),row}));
+ }
+ edges=db.fams.filter(f=>f.parents.length&&f.parents.every(i=>vis.has(i))).map(f=>({p:f.parents,c:f.children.filter(i=>vis.has(i)),row:pos(f.parents[0]).row+1,coParentsOnly:f.coParentsOnly}));
+ updateCounts(new Set(grid.map(r=>r[0])).size);
+}
 let lastMap;
 function layout(){
  const all=mode==='all',vis=component(),of=new Map();
@@ -112,6 +131,12 @@ function layout(){
  sky.classList.toggle('whole',all);
  sky.style.setProperty('--card-w',cardW+'px');sky.style.setProperty('--card-h',cardH+'px');
  if(!all){ancestorGrid();return}
+ if(vis.has('I175')){
+  const rows=[[-2,-.5,[175]],[-1,-.5,[176,177]],[0,-1.5,[178,179,180,181]]];
+  extraLayout(vis,rows);return;
+ }
+ if(archOnly.has(root)||archView&&root==="I107"){extraLayout(archIds);return}
+ for(const id of archOnly)vis.delete(id);
  const pairStep=cardW+34,half=cardW/2,compact=cardW<240;
  // The all-branches layout has the same coordinates from every entry point.
  if(all&&lastMap?.width===cardW&&lastMap.ids.has(root)){
@@ -146,7 +171,7 @@ function layout(){
  }
  function ascend(id,row){
   if(all)for(const b of bridges){
-   if(b.fromId!==id||seen.has(of.get(b.toId)))continue;
+   if(!vis.has(b.toId)||b.fromId!==id||seen.has(of.get(b.toId)))continue;
    const level=row+(b.label==='Пасынок'?2:0);
    ascend(b.toId,level-1);
    for(const q of sibs(b.toId))collateral(q,level,-1);
@@ -266,7 +291,7 @@ function layout(){
  for(const r of rows.keys()){
   const breadth=y=>Math.max(0,...data.filter(f=>f.row===y).map(f=>f.c.length));
   const wide=Math.max(breadth(r),breadth(r-1));
-  const special=all&&bridges.some(b=>Math.max(of.get(b.fromId).row,of.get(b.toId).row)===r);
+  const special=all&&bridges.some(b=>of.has(b.fromId)&&of.has(b.toId)&&Math.max(of.get(b.fromId).row,of.get(b.toId).row)===r);
   const gap=all?Math.max(special?264:0,146+Math.min(9,wide)*17+(wide>=7?50:0)):104;
   gaps.set(r,Math.round(gap*(compact?.8:1)));
  }
@@ -340,7 +365,7 @@ function layout(){
  function run(start,list,stride=1){
   list.forEach((n,i)=>chart.set('I'+n,(start+i*stride)*pitch));
  }
- if(all){
+ if(all&&vis.has(db.start)){
   run(-(brothers.length/2),[...brothers.slice(0,split),home,...brothers.slice(split)].map(i=>Number(i.slice(1))));run(-.5,[4,5]);
   run(-5.65,[6,7,21]);
   run(-15,[79,78,83,82,8,13]);run(-11.5,[84,85,86,87,88,89]);
@@ -353,32 +378,26 @@ function layout(){
   run(-13,[98,99]);run(-9.5,[100,101]);
   run(.65,[31,32]);run(.65,[69,61]);
   run(2.2,[70,39]);run(3.7,[34,35]);run(2.2,[38]);run(4.2,[40]);
-  run(3.2,[36]);run(5.7,[41,42]);
+  run(3.2,[36]);run(2.16,[41,42]);
   // Keep the Alimov parents above their three children.
   run(2.2,[30,10,33,11,12]);
   const edge=chart.get('I35')/pitch;
   const east=(x,list,stride)=>run(edge+x,list,stride);
-  east(.9,[154,114,156,115,151,150]);
-  east(3.9,[111]);east(2.9,[129]);
-  east(1,[155,157,158,152,153],1.13);
-  east(5.1,[112,113,127,128]);
-  east(8.35,[108,107]);east(11,[133]);east(11,[134]);
-  east(0,[124,125,126,132,121,119,120]);
-  east(5.5,[109,110]);east(1.5,[123]);
-  const candidate=chart.get('I133')/pitch;
-  run(candidate,[116,122]);
-  const ignat=mid(children('I131').map(i=>chart.get(i)/pitch));
-  run(ignat,[131]);run(ignat,[130]);
-  east(7,[104,67]);
-  east(.5,[141,105,106]);east(5,[103]);east(7.5,[102,117]);
-  east(0,[142,143,144,146,145]);east(3,[148,149,147]);
-  east(5.2,[140,139,138,137,118,65,66,135,136,37,62,160]);
-  east(11.7,[63,64]);
-  // The wife's card is the inner edge of her family.
+  // Each run is a household. Keep spouses close and leave a wider gap between sibling groups.
+  east(5.55,[104,67]);
+  east(6.05,[171,108,107]);
+  east(10.2,[112,113,129,111,172,127,128]);
+  east(11.95,[154,114,156,115,151,150,173]);
+  east(12.45,[155]);east(14,[157,158]);east(16.4,[152,153]);
+  east(.5,[141,105,106]);east(6.7,[102,117]);east(8.72,[103]);east(9.8,[63,64]);
+  east(0,[142,143,144,146,145]);east(2.85,[148,149,147]);
+  east(5.36,[140,139]);east(7.52,[138,137,118]);
+  east(10.92,[136,65,66,135,37,62]);
+  // The descendants of Matvey use a separate upper tier.
   const maternal=chart.get('I62')/pitch;
-  const right=(x,list)=>run(maternal+x,list);
-  right(.55,[163,164]);right(2.7,[68,159]);right(6.4,[160]);
-  right(.4,[162,161]);right(3.7,[170]);
+  const right=(x,list)=>run(maternal+3.45+x,list);
+  right(.55,[163,164]);right(2.9,[68,159]);right(3.4,[160,174]);
+  right(.4,[162,161]);right(3.9,[170]);
   right(.1,[169,165,166]);right(.6,[167]);right(.6,[168]);
   // Fit each household, including a partner, between the first child
   // and the far end of the rail. Recompute the span on family updates.
@@ -386,12 +405,12 @@ function layout(){
    [i,...mates(i)].map(key=>Number(key.slice(1))));
   const occupied=households.reduce((n,list)=>n+list.length-1,0);
   const end=2*mean(parents('I35').map(i=>chart.get(i)/pitch))-edge;
-  const spacing=(end-edge-occupied)/households.length;
-  let col=edge;
+  const spacing=Math.min(2.4,(end-edge-occupied)/households.length);
+  let col=edge+.65;
   for(const group of households){
    col+=spacing;run(col,group);col+=group.length-1;
   }
-  run(edge+spacing-.56,children('I43').map(id=>Number(id.slice(1))),1.12);
+  run(edge+spacing+.49,children('I43').map(id=>Number(id.slice(1))),1.12);
   for(const [a,b] of [[44,56],[45,57],[46,58]])run(chart.get('I'+a)/pitch+.5,[b]);
   const gal=chart.get('I47')/pitch-1;
   run(gal,[59,73,60,72]);run(gal,[74,75]);
@@ -412,7 +431,7 @@ function layout(){
 }
 
 let kin;
-function classify(id){
+function classify(id,scope=mode){
  function walk(next){
   const found=new Set([id]);
   for(let q of found)for(let n of next(q))found.add(n);
@@ -426,6 +445,10 @@ function classify(id){
   for(let [,ids] of relatives(q))for(let n of ids)related.add(n);
   for(const n of across(q))related.add(n);
  }
+ if(scope==='all'&&(archOnly.has(id)||archView&&id==="I107")){
+  related.clear();for(const q of archIds)related.add(q);
+ }else if(scope==='all')for(const q of archOnly)related.delete(q);
+ for(const q of direct)if(!related.has(q))direct.delete(q);
  const others=[...related].filter(q=>q!==id&&!direct.has(q));
  return {up,down,direct,others,related,tentative}
 }
@@ -439,8 +462,9 @@ function kindText(id){
  if(divorced(root,id))return by(id).sex==='M'?'Бывший муж':'Бывшая жена';
  return mates(root).includes(id)?'Другая ветвь · Партнёр':'Другая ветвь'
 }
+function classifyForMap(id){return classify(id,'all').related.size}
 function updateCounts(gens){
- const n=kin.related.size,anc=kin.up.size,all=mode==='all';
+ const all=mode==='all',anc=kin.up.size,n=all?kin.related.size:archOnly.has(root)||archView&&root==='I107'?archIds.size:classifyForMap(root);
  const count=all?n+' '+word(n,'человек','человека','человек'):anc+' '+word(anc,'предок','предка','предков');
  $('#count').innerHTML=count+'<b></b>'+gens+' '+word(gens,'поколение','поколения','поколений')+(db.example?'<b></b>Пример':'')+icon('more');
  const guessed=kin.tentative.size;
@@ -601,8 +625,8 @@ const rest=[0,0,1];
 // Aim for whole levels. Even a wheel stop right on a boundary resolves into a readable label.
 function readableLevel(scale){
  if(scale>=.76)return .81;
- if(scale>=.435)return Math.max(.47,Math.min(.635,scale));
- if(scale>=.335)return .385;
+ if(scale>=.345)return Math.max(.47,Math.min(.635,scale));
+ if(scale>=.115)return .385;
  return .29
 }
 function refreshLabels(){
@@ -612,9 +636,9 @@ function refreshLabels(){
  ink.setProperty('--halo-width',(Math.min(7,3.2+z*4)/z).toFixed(2)+'px');
  ink.setProperty('--trace-width',(Math.min(4.5,2.4+z*2.6)/z).toFixed(2)+'px');
  ink.setProperty('--stripe',Math.min(16,Math.max(4,3.8/z)).toFixed(2)+'px');
- sky.classList.toggle('initials',z<.225);
- sky.classList.toggle('family-view',z<.335);
- sky.classList.toggle('names-only',z>=.155&&z<.435);
+ sky.classList.toggle('initials',z<.09);
+ sky.classList.toggle('family-view',z<.115);
+ sky.classList.toggle('names-only',z>=.09&&z<.115);
  if(level===lastDetailScale)return;
  lastDetailScale=level;
  const detail=ramp(.769,.81,level),photo=ramp(.426,.47,level);
@@ -663,17 +687,19 @@ function measureRows(){
  const tier=h+110;
  if(pos(db.start)?.curated)for(const [r,y] of ys){
   if(r<=-4)ys.set(r,y-tier*2);
+  if(r<=-5)ys.set(r,ys.get(r)-tier);
  }
  const rowsUp=(a,b)=>ys.get(a)-ys.get(b);
  if(pos(db.start)?.curated){
   const step=h+150;
-  raise(2*step,[107,108,109,110,119,120,121,122,123,124,125,126,116,130,131,132,133]);
-  raise(2*step,[111,129,112,113,127,128]);
-  raise(rowsUp(-5,-6)+step,[114,115,150,151,154,156]);
-  raise(rowsUp(-4,-6),[155,157,158,152,153]);
+
+
+
+  raise(tier,[155,157,158,152,153]);
   raise(2*tier,[38,40]);
   raise(tier,[84,85,86,87,88,89,148,149,147,70,39]);
-  raise((h+rowGap(-2))*.50,[41,42,20]);
+  raise((h+rowGap(-2))*.50,[20]);
+  raise((h+rowGap(-2))*.50,[41,42]);
  }
  for(const [id,pt] of positions){
   pt.h=h;pt.lift=pt.curated?(lift.get(id)||0):0;
@@ -707,9 +733,11 @@ function planWires(){
    if(f.p.includes('I37'))rail=low-52;
    if(f.p.includes('I31'))rail=low-36;
    if(f.p.includes('I9'))rail=low-112;
-   if(f.p.includes('I133'))rail=floor+72;
+   if(f.p.includes('I107'))rail=floor+56;
    if(['I8','I27','I16'].includes(f.p[0]))rail=low-44;
    if(f.p.includes('I111'))rail=floor+65;
+   if(f.p.includes('I63'))rail=low-70;
+   if(f.p.includes('I67'))rail=f.p.length===1?low-65:floor+55;
    if(f.p.length===1&&mates(f.p[0]).length)rail-=46;
    if(f.p.includes('I34')||f.p.includes('I43'))rail=low-48;
   }
@@ -782,7 +810,7 @@ function householdLink(a){
  const [older,younger]=a.p.slice().sort((i,j)=>pos(i).y-pos(j).y);
  const top=pos(older),low=pos(younger),guess=a.bridge.kind==='guess';
  const start=top.y+top.h/2,end=low.y-low.h/2;
- const dir=low.x>=top.x?1:-1,x1=top.x+cardW*.24*dir,x2=low.x+cardW*(guess?.23:-.23);
+ const dir=low.x>=top.x?1:-1,x1=top.x+cardW*.24*dir,x2=low.x+cardW*(guess?.23:-.23*dir);
  const r=Math.min(19,Math.abs(x2-x1)/3),s=Math.sign(x2-x1),y=blend(start,end,end-start>520?(guess?.69:.88):(guess?.23:.77));
  const d='M'+x1+' '+start+' V'+(y-r)+' q0 '+r+' '+(s*r)+' '+r+' H'+(x2-s*r)+' q'+(s*r)+' 0 '+(s*r)+' '+r+' V'+end;
  const title=guess?'Возможный отец':'Отчим и пасынок';
@@ -872,6 +900,7 @@ for(const btn of $$('[data-group-view]')){
  btn.onfocus=()=>emphasize(btn.dataset.groupView);btn.onblur=()=>peek(null)
 }
 function peek(id){
+ guidePerson=id;scalePaint();
  if(activeTrail||choosing||moving)return;
  let ids=new Set(),groups=new Set();
  if(id){
@@ -932,15 +961,15 @@ function rememberView(){
   const distance=q=>Math.hypot(q.x*z+tx-w/2,q.y*z+ty-h/2);
   return distance(a[1])<=distance(b[1])?a:b
  });
- branchViews.push({root,mode,z,anchor,x:(p.x*z+tx)/w,y:(p.y*z+ty)/h,trail:activeTrail});
+ branchViews.push({archView,root,mode,z,anchor,x:(p.x*z+tx)/w,y:(p.y*z+ty)/h,trail:activeTrail});
  if(branchViews.length>24)branchViews.splice(1,1);
 }
 function returnView(home=false){
  if(D.open)dismiss();
  const v=home?branchViews[0]:branchViews.pop();
  if(home)branchViews.length=0;
- if(!v){root=db.start;mode='all';draw();fit(true);return}
- root=v.root;mode=v.mode;draw();
+ if(!v){archView=false;root=db.start;mode='all';draw();fit(true);return}
+ archView=v.archView;root=v.root;mode=v.mode;draw();
  if(v.trail)trace(v.trail);
  stopZoom();
  const p=pos(v.anchor);
@@ -950,40 +979,41 @@ function returnView(home=false){
 function visitBranch(id){
  if(D.open)dismiss();
  rememberView();
- root=classify(db.start).related.has(id)?db.start:id;
+ archView=archOnly.has(id);root=archView?'I107':classify(db.start).related.has(id)?db.start:id;
  mode='all';draw();
  center(id,sky.clientWidth<600?.78:.92);
 }
 // These shortcuts only move the camera. The complete canvas stays intact.
 const scenes={
- ivans:['I116','I122','I133','I107'],
- archip:[...classify('I131').down,'I130','I131','I121','I67','I133','I129','I154','I156','I151'],
- babkin:['I107','I108','I133','I67','I104','I105','I106','I103'],
+ zem:['I175','I176','I177','I178','I179','I180','I181'],
+ ivans:['I116','I122','I109','I107'],
+ archip:['I107','I108','I109','I110','I111','I112','I113','I127','I128','I172'],
+ babkin:['I107','I108','I171','I67','I104','I105','I106','I103'],
  children:['I37','I62',...children('I37'),...children('I37').flatMap(children)],
  alimov:['I10','I33','I11','I34','I35','I43','I54','I55'],
  filat:['I67','I104',...children('I67')]
 };
 function visitScene(key){
  if(D.open)dismiss();
- rememberView();root=db.start;mode='all';draw();
+ rememberView();archView=['archip','ivans'].includes(key);root=archView?'I107':key==='zem'?'I176':db.start;mode='all';draw();
  const w=sky.clientWidth,h=sky.clientHeight;
  let points=scenes[key].map(pos).filter(Boolean);
  const width=pts=>Math.max(...pts.map(q=>q.x))-Math.min(...pts.map(q=>q.x))+cardW+80;
  // At phone widths start on the two people named by the shortcut.
- if(w<980&&w/width(points)<.345){
-  const pair={ivans:['I116','I122','I133'],archip:['I107','I109','I111'],babkin:['I107','I67'],children:['I37','I62'],alimov:['I10','I33','I11'],filat:['I67','I104']};
+ if(w<980&&(w-84)/width(points)<.345){
+  const pair={zem:['I176','I177'],ivans:['I116','I122','I109'],archip:['I107','I109','I111'],babkin:['I107','I67'],children:['I37','I62'],alimov:['I10','I33','I11'],filat:['I67','I104']};
   points=pair[key].map(pos);
  }
  const top=Math.min(...points.map(q=>q.y-q.h/2)),bottom=Math.max(...points.map(q=>q.y+q.h/2));
- z=clamp(Math.min(.94,w/width(points),(h-24)/(bottom-top+50)));
+ z=clamp(Math.min(.94,(w-84)/width(points),(h-24)/(bottom-top+50)));
  tx=w/2-mid(points.map(q=>q.x))*z;ty=h/2-(top+bottom)*z/2;paint();
 }
 function branchMenu(){
  const jump=(id,title,sub)=>'<button class="row branch-choice" data-visit="'+id+'">'+avatar(by(id))+'<span><strong>'+esc(title)+'</strong><small>'+esc(sub)+'</small></span>'+icon('more')+'</button>';
  let html='<button class="row branch-home" data-go="returnHome">'+icon('back')+(branchViews.length?'К моей ветке · прежний вид':'К началу дерева')+'</button>';
  if(branchViews.length>1)html+='<button class="row" data-go="backView">'+icon('back')+'На шаг назад</button>';
- html+='<h3>На основном дереве</h3>'+
- '<div class="scene-list"><button data-go="babkin">Архип и Филат</button><button data-go="archip">Вся семья Архипа</button><button data-go="filat">Дети Филата</button><button data-go="children">Девять детей Бабкиных</button><button data-go="alimov">Алимовы и Глазуновы</button></div>'+
+ html+='<h3>Отдельные деревья</h3><div class="scene-list"><button data-go="archip">Архип и Арина · семья и предки</button><button data-go="zem">Земляковы · семья Савелия</button><button data-visit="I133">Иван Игнатович · запись 1822 года</button></div><h3>На основном дереве</h3>'+
+ '<div class="scene-list"><button data-go="babkin">Архип и Филат</button><button data-go="filat">Дети Филата</button><button data-go="children">Девять детей Бабкиных</button><button data-go="alimov">Алимовы и Глазуновы</button></div>'+
  '<p class="minor">Прямые предки выделены зелёной рамкой. Пунктир с вопросом отмечает предполагаемое родство. Связь с отчимом подписана отдельно.</p>'+
  '<h3>Бабкины · Осинов Куст</h3>'+
  jump('I37','Иван и Прасковья','Семья Бабкиных · начало XX века')+
@@ -1004,8 +1034,8 @@ function branchMenu(){
  '<section class="kin-lead"><strong>Стариковы · Старяковы</strong><p>В метриках Александры и Василия мать записана как Параскева Васильева. Василий Стариков и Ирина Землякова обвенчались в 1889 году. Их родство с Прасковьей пока не установлено.</p>'+
  jump('I62','Прасковья · жена Ивана','Девичья фамилия требует сверки')+
  jump('I68','Василий и Ирина','Венчание № 39 в 1889 году')+
- jump('I165','Филипп Никифорович','Дмитрий в ревизиях 1850 и 1858 годов.')+'</section>';
- dialog('Ветви семьи',html);
+ jump('I170','Исай Земляков','Отец Ирины · версии и крёстные')+jump('I165','Филипп Никифорович','Дмитрий в ревизиях 1850 и 1858 годов.')+'</section>';
+ dialog('Доп. деревья',html);
 }
 
 function draw(){
@@ -1028,9 +1058,48 @@ function draw(){
  if(peers.length)html+='<button class="peers" data-peers="'+id+'" title="Показать братьев и сестёр" aria-label="Братья и сёстры — '+esc(nick(p))+'">'+icon('people')+peers.length+'</button>';
  html+='</div>'
  }
- $('#nodes').innerHTML=html;measureRows();prepareLabels();wires();resetTrail();
+ $('#nodes').innerHTML=html;measureRows();prepareScale();prepareLabels();wires();resetTrail();
 }
+// The same generation can have several elevations. Highlight the actual
+// elevation under the pointer and keep its generation number on each tier.
+let tiers=[],guidePerson=null,guideY=null;
+function prepareScale(){
+ const levels=new Map();
+ for(const p of positions.values())levels.set(p.y,p.row);
+ const base=pos(root).row;
+ tiers=[...levels].sort((a,b)=>a[0]-b[0]).map(([y,row])=>({y,g:base-row}));
+ guidePerson=null;guideY=null;
+ $('#generation').innerHTML=tiers.map(({g})=>'<span>'+ (g>0?'+'+g:g<0?'−'+(-g):'0')+'</span>').join('');
+}
+function scalePaint(){
+ const person=pos(guidePerson);
+ const near=person?.y??(guideY==null?null:(guideY-ty)/z);
+ let closest=null,last=-50;
+ if(near!=null)for(const t of tiers)if(closest===null||Math.abs(t.y-near)<Math.abs(closest.y-near))closest=t;
+ const marks=$('#generation').children;
+ for(let i=0;i<tiers.length;i++){
+  const t=tiers[i],el=marks[i];if(!el)continue;
+  const y=ty+t.y*z;
+  const active=t===closest;
+  el.hidden=!active&&(y-last<27||closest&&Math.abs(t.y-closest.y)*z<27);
+  if(!el.hidden)last=y;
+  el.className=active?'lit':'';
+  el.style.transform='translateY('+Math.round(y-12)+'px)';
+ }
+ const guides=$('#guides');
+ if(!person){if(guides.innerHTML)guides.innerHTML='';return}
+ const family=[guidePerson,...parents(guidePerson),...children(guidePerson)].map(pos).filter(Boolean);
+ const lines=new Map();
+ for(const q of family)lines.set(q.y,Math.max(lines.get(q.y)||0,tx+z*(q.x-cardW/2)));
+ guides.innerHTML=[...lines].map(([y,w])=>'<i style="top:'+(ty+z*y)+'px;width:'+Math.max(0,w-38)+'px"></i>').join('');
+}
+sky.addEventListener('pointermove',e=>{
+ if(e.pointerType==='touch'||moving||motion)return;
+ if(!guidePerson){guideY=e.clientY-sky.getBoundingClientRect().top;scalePaint()}
+});
+sky.addEventListener('pointerleave',()=>{guideY=guidePerson=null;scalePaint()});
 function paint(){
+ scalePaint();
  refreshLabels();
  sky.classList.toggle('compact',z<.79);
  sky.classList.toggle('tiny',z<.53);
@@ -1050,7 +1119,7 @@ function zoom(v,x=sky.clientWidth/2,y=sky.clientHeight/2){
 function fit(open=false){
  stopZoom();
  const w=sky.clientWidth,h=sky.clientHeight,focus=pos(root);
- const auto=clamp(Math.min((w-10)/(bb.x2-bb.x1),(h-8)/(bb.y2-bb.y1),1.1));
+ const auto=clamp(Math.min((w-80)/(bb.x2-bb.x1),(h-8)/(bb.y2-bb.y1),1.1));
  const scale=w<=600?.86:.81;
  z=auto;
  let top=bb.y1,bottom=bb.y2;
@@ -1227,7 +1296,7 @@ function profile(id,follow=false,back=false){
  const p=by(id);
  let info=[['Гипотеза',p.hypothesis],['Память',p.memorial],['Как восстановлено имя',p.reconstructed],['Девичья фамилия',p.maiden],['Фамилия в браке',p.married],['Версия для проверки',p.versionNote],['Занятия',p.occupation],['Рождение',[p.birth,p.place].filter(Boolean).join(', ')],['Брак',marriages(id).find(f=>f.marriage)?.marriage],['Смерть',p.death],['Другие места и годы',p.other],['Сведения',p.notes]];
  let html='<div class="profile">'+avatar(p)+'<h2>'+esc(p.given?full(p):nick(p))+'</h2>'+(missingMiddle(p)?'<div class="minor">(отчество неизвестно)</div>':'')+'<p>'+(p.hypothesis?esc(p.hypothesis)+'<br>':p.inferred?'Предположение по отчеству<br>':'')+esc(kindText(id))+'</p></div><div class="bline"><button class="primary" data-locate="'+id+'">'+icon('target')+'На дереве</button></div>';
- if(id!==root&&kin.related.has(id))html+='<button class="row find-path" data-trace="'+id+'">'+icon('branch')+'<span><strong>Показать путь родства</strong><small>'+esc(nick(by(root)))+' и '+esc(nick(p))+'</small></span></button>';
+ if(id!==root&&kin.related.has(id)&&positions.has(id))html+='<button class="row find-path" data-trace="'+id+'">'+icon('branch')+'<span><strong>Показать путь родства</strong><small>'+esc(nick(by(root)))+' и '+esc(nick(p))+'</small></span></button>';
  if(id!==root)html+='<button class="row" data-root="'+id+'">'+icon('tree')+'Показать предков</button>';
  if(branchViews.length||root!==db.start||!kin.related.has(id))html+='<button class="row branch-home" data-go="'+(branchViews.length||root!==db.start?'returnHome':'close')+'">'+icon('back')+'К моей ветке</button>';
  html+='<button class="row" data-go="branchMenu">'+icon('branch')+'Перейти к другой ветви</button>';
@@ -1242,7 +1311,7 @@ const actions={
  path:togglePath,
  ...Object.fromEntries(Object.keys(scenes).map(k=>[k,()=>visitScene(k)])),
  branchMenu,returnHome:()=>returnView(true),backView:()=>returnView(),
- tree:()=>{branchViews.length=0;root=db.start;mode='all';draw();fit(true)},people,search:people,history,
+ tree:()=>{branchViews.length=0;archView=false;root=db.start;mode='all';draw();fit(true)},people,search:people,history,
  plus:()=>zoomBy(1.18),minus:()=>zoomBy(1/1.18),one:()=>smoothZoom(1),fit:()=>fit($('#sky').classList.contains('overview')),focus:()=>center(root),close:dismiss,
 
 };
@@ -1268,7 +1337,7 @@ document.addEventListener('click',e=>{
  if(t.locate){
   dismiss();rememberView();resetTrail();
   if(!positions.has(t.locate)){
-   if(!kin.related.has(t.locate))root=t.locate;
+   archView=archOnly.has(t.locate);root=archView?'I107':classify(db.start).related.has(t.locate)?db.start:t.locate;
    mode='all';draw();fit(false)
   }
   center(t.locate);$('#treeTitle').hidden=true;$('#branchReturn').hidden=false
