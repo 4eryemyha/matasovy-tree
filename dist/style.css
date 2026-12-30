@@ -340,3 +340,27 @@ main:has(#lineage:not([hidden])) .hypothesisCount{display:none}
 @media(max-width:1180px){#heightToggle b{display:none}}
 @media(max-width:510px){.zoom #scale,.zoom #fitLabel{display:none}}
 @media(min-width:900px){#heightPanel{left:58px;right:auto;margin:0}}
+
+/* The navigation and tree controls share one continuous header. */
+body>header{border-bottom:0;box-shadow:none}
+main{--toolbar:78px;--ruler:44px}
+main .intro{inset:0 0 auto;height:var(--toolbar);align-items:center;padding:0 3%;background:var(--bar);border-bottom:1px solid var(--hair);box-shadow:0 3px 12px #203c3008;pointer-events:auto}
+main .intro:before{content:'';position:absolute;inset:0 3% auto;height:1px;background:var(--hair)}
+main .intro h1{font-size:clamp(21px,1.65vw,28px);margin:0 0 2px;text-shadow:none}
+main .intro #branches{top:50%;transform:translate(-50%,-50%)}
+main #sky{top:var(--toolbar);bottom:0}
+main .bottom{left:max(3.3%,calc(var(--ruler) + 12px));z-index:4}
+#sky #generation{mask-image:none;pointer-events:auto;cursor:default;background:var(--bar);width:var(--ruler)}
+#generation [data-tier]{cursor:pointer}
+#generation [data-tier] b{pointer-events:none}
+#sky.tier-hover #nodes .node:not(.in-tier){opacity:.28}
+#sky.tier-hover #nodes .in-tier .person{outline:3px solid var(--branch);outline-offset:3px;box-shadow:0 0 0 8px #fff9}
+#sky.tier-hover #guides i{background:linear-gradient(90deg,#3873572b,#649c7021);border-color:#407e5466}
+@media(max-width:900px){main{--toolbar:76px}main .intro{padding-inline:14px}}
+@media(max-width:680px){
+ main{--toolbar:76px;--ruler:31px}
+ main:has(.whole){--toolbar:104px}
+ main .intro{padding:10px 12px;align-items:flex-start}
+ main .intro #branches{top:auto;bottom:6px;left:12px;transform:none}
+ main .bottom{left:6px}
+}

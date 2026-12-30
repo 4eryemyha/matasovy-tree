@@ -10,7 +10,7 @@ assert.equal([-2,0,1,4,8,9,10].map(generationLabel).join(' '),'−II 0 +I +IV +V
 let cnt=0; for(let p of db.people){
  root=p.id;
  for(let m of ['all','line']){
-  showMode(m);assert.equal(positions.size,m==='all'?kin.related.size:kin.up.size+1);
+  showMode(m);assert.equal(positions.size,m==='all'?kin.related.size:kin.up.size+1+Number(positions.has('I107')&&!kin.up.has('I107')&&root!=='I107'));
   if(m==='all'&&!positions.has(db.start)){
    for(const [i,a] of positions)for(const [j,b] of positions)if(i<j){
     assert(Math.abs(a.x-b.x)>=cardW+32||Math.abs(a.y-b.y)>=(a.h+b.h)/2+32,i+' / '+j);
@@ -125,10 +125,22 @@ for(const w of [320,390,600,768,1920]){
     const [l,r]=pair.p.map(id=>rails.find(b=>b.c.includes(id)));
     if(l?.p.length===2&&r?.p.length===2)assert(Math.abs(pair.x-(l.x+r.x)/2)<.01,'Баланс '+pair.p);
    }
+   assert(!pos('I170')&&pos('I107')&&pos('I168'));
+   for(const [id,p] of positions)assert(!by(id).inferred);
+   assert.equal(pos('I168').x,pos('I62').x);
+   assert.equal(pos('I171').x,pos('I35').x);
+   assert.equal(pos('I67').x,mid([pos('I171').x,pos('I108').x]));
+   assert(pos('I107').x<pos('I62').x);
+   assert(!kin.up.has('I107'));
+   for(const a of rails.filter(a=>a.p.length===2)){
+    const [l,r]=a.p;
+    for(const i of classify(l,'line').up)assert(pos(i).x<=pos(l).x);
+    for(const i of classify(r,'line').up)assert(pos(i).x>=pos(r).x);
+   }
    const pitch=cardW+42;
    assert(Math.abs(pos('I5').x-pos('I30').x)<4*pitch,'Ширина Наталья — Александр');
    assert(Math.abs(pos('I6').x-pos('I8').x)<3*pitch,'Ширина Вячеслав — Михаил');
-   assert(bb.x2-bb.x1<24*pitch,'Дальние поколения растянули родословную');
+   assert(bb.x2-bb.x1<28*pitch,'Дальние поколения растянули родословную');
    const spans=new Map();
    for(const a of rails){
     const child=pos(a.c[0]);

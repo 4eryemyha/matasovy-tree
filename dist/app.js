@@ -67,12 +67,14 @@ const spacingY={base:80,turn:80,extra:80};
 // generation boundaries get the extra gap, independent of family size.
 const ordinaryGap=()=>1.22*spacingY.base;
 const rowGap=()=>ordinaryGap()+.82*spacingY.extra;
+// I170 is also reconstructed solely from Irina’s patronymic.
+const shownParents=id=>parents(id).filter(p=>!by(p).inferred&&p!=='I170');
 function ancestorGrid(){
  const pitch=cardW+42,levels=[[root]],slots=new Map();
  for(let depth=0;depth<levels.length;depth++){
   const next=[];
   for(const id of levels[depth]){
-   const ps=parents(id);
+   const ps=shownParents(id);
    if(!ps.length)continue;
    const pair=[null,null];
    for(const p of ps){
@@ -92,26 +94,13 @@ function ancestorGrid(){
   const pair=slots.get(id);
   if(!pair)return null;
   const [left,right]=pair.map(p=>p&&branch(p,depth+1));
-  // Compare only occupied depths. A deep extension with no neighbour
-  // on the other side must not widen a younger pair.
-  const contour=[{lo:-.5,hi:.5}];
-  let arm=.5;
-  if(left&&right){
-   const common=Math.min(left.contour.length,right.contour.length);
-   for(let d=0;d<common;d++){
-    const space=left.contour[d].hi-right.contour[d].lo+1.24;
-    arm=Math.max(arm,space/2);
-   }
-  }
-  for(const [sub,dx] of [[left,-arm],[right,arm]]){
-   if(!sub)continue;
-   sub.contour.forEach(({lo,hi},d)=>{
-    const band=contour[d+1]??={lo:Infinity,hi:-Infinity};
-    band.lo=Math.min(band.lo,lo+dx);
-    band.hi=Math.max(band.hi,hi+dx);
-   });
-  }
-  return {id,pair,depth,left,right,arm,contour};
+  // The inward edge of each subtree belongs above its own partner.
+  // Reserve only actual ancestors, plus a partner slot and the stepfather.
+  const step=id==='I67';
+  const arm=left?.step&&!pair[1] ? .5 : Math.max(.5,left?left.hi+.5:0,right ? .5-right.lo : 0);
+  const lo=Math.min(-.5,left?left.lo-arm:0);
+  const hi=Math.max(step?1.5:.5,right?right.hi+arm:0,left?left.hi-arm:0);
+  return {id,pair,depth,left,right,arm,step,lo,hi};
  }
  function place(tree,cx){
   if(!tree)return;
@@ -119,6 +108,7 @@ function ancestorGrid(){
   for(const [i,p] of pair.entries())if(p&&!positions.has(p))
    positions.set(p,{x:(cx+i-.5)*pitch,row:-depth-1});
   edges.push({p:pair.filter(Boolean),c:[id],row:0-depth,coParentsOnly:fam(id).coParentsOnly,divorced:fam(id).divorced});
+  if(tree.step&&!positions.has('I107'))positions.set('I107',{x:(cx+1.5)*pitch,row:-depth-1});
   place(left,cx-arm);place(right,cx+arm);
  }
  place(branch(root,0),0);
@@ -470,7 +460,7 @@ function classify(id,scope=mode){
   for(let q of found)for(let n of next(q))found.add(n);
   found.delete(id);return found
  }
- const up=walk(parents),down=walk(children),direct=new Set([...up,...down]);
+ const up=walk(scope==="line"?shownParents:parents),down=walk(children),direct=new Set([...up,...down]);
  const documented=walk(q=>parents(q).filter(n=>!possibleParent(n,q)&&!by(n).inferred));
  const tentative=new Set([...up].filter(i=>!documented.has(i)));
  const related=new Set([id]);
@@ -486,6 +476,7 @@ function classify(id,scope=mode){
  return {up,down,direct,others,related,tentative}
 }
 function kindText(id){
+ if(mode==='line'&&id==='I107'&&pos('I67')&&!kin.up.has(id)&&root!==id)return 'Отчим Филата';
  if(id===root)return 'В центре дерева';
  if(kin.tentative.has(id))return 'Возможная линия предков';
  if(kin.up.has(id))return 'Прямая линия · Предок';
@@ -497,7 +488,7 @@ function kindText(id){
 }
 function classifyForMap(id){return classify(id,'all').related.size}
 function updateCounts(gens){
- const all=mode==='all',anc=kin.up.size,n=all?kin.related.size:archOnly.has(root)||archView&&root==='I107'?archIds.size:classifyForMap(root);
+ const all=mode==='all',anc=all?classify(root,'line').up.size:kin.up.size,n=all?kin.related.size:archOnly.has(root)||archView&&root==='I107'?archIds.size:classifyForMap(root);
  const count=all?n+' '+word(n,'человек','человека','человек'):anc+' '+word(anc,'предок','предка','предков');
  $('#count').innerHTML=count+'<b></b>'+gens+' '+word(gens,'поколение','поколения','поколений')+(db.example?'<b></b>Пример':'')+icon('more');
  const guessed=kin.tentative.size;
@@ -808,7 +799,7 @@ function branchGeometry(a,ports=null){
    let X=pos(id).x;
    d+='M'+(X+Math.sign(x-X)*cardW/2)+' '+y+'H'+x;
   }
-  const marker=a.divorced?'<path d="M-5 5L1 -5M-1 5L5 -5" fill="none" stroke="currentColor" stroke-width="1.6"><title>Брак расторгнут</title></path>':a.coParentsOnly?'<text y="4.5" text-anchor="middle" fill="currentColor" font-size="14">?</text>':P(pathsHeart,.55,'var(--gold)','var(--gold)');
+  const marker=a.divorced?'<path d="M-5 5L1 -5M-1 5L5 -5" fill="none" stroke="currentColor" stroke-width="1.6"><title>Брак расторгнут</title></path>':a.coParentsOnly?'<text y="4.5" text-anchor="middle" fill="currentColor" font-size="14"><title>Родители по семейной версии. Венчание не установлено</title>·</text>':P(pathsHeart,.55,'var(--gold)','var(--gold)');
   marks+='<g transform="translate('+x+' '+y+')"><circle r="11.5" fill="var(--bar)" stroke="currentColor" stroke-opacity=".4"/>'+marker+'</g>'
  }
  if(!xs.length)return {d,marks};
@@ -836,8 +827,8 @@ function householdLink(a){
  const dir=low.x>=top.x?1:-1,x1=top.x+cardW*.24*dir,x2=low.x+cardW*(guess?.23:-.23*dir);
  const r=Math.min(19,Math.abs(x2-x1)/3),s=Math.sign(x2-x1),y=blend(start,end,end-start>520?(guess?.69:.88):(guess?.23:.77));
  const d='M'+x1+' '+start+' V'+(y-r)+' q0 '+r+' '+(s*r)+' '+r+' H'+(x2-s*r)+' q'+(s*r)+' 0 '+(s*r)+' '+r+' V'+end;
- const title=guess?'Возможный отец':'Отчим и пасынок';
- const cx=blend(x1,x2,guess?.54:.68),w=guess?220:210;
+ const title=guess?'Возможный отец':older==='I107'?'Архип · отчим Филата':'Отчим и пасынок';
+ const cx=blend(x1,x2,guess?.54:.5),w=guess?220:older==='I107'?248:210;
  return '<g class="household '+(guess?'guess':'step')+'"><title>'+title+'</title><path class="halo" d="'+d+'"/><path class="wire" d="'+d+'"/>'+
   '<g class="bond" transform="translate('+cx+' '+y+')"><rect x="'+(-w/2)+'" y="-19" width="'+w+'" height="38" rx="19"/><text y="7" text-anchor="middle">'+title+'</text></g></g>';
 }
@@ -848,7 +839,7 @@ function inkRoute(a,ports){
  for(const id of a.c){
   if(ports&&!ports.includes(id))continue;
   const uncertain=a.p.some(p=>possibleParent(p,id)||by(p).inferred);
-  if(!uncertain)continue;
+  if(!uncertain||(a.coParentsOnly&&id==='I67'))continue;
   const x=tapX(a,id),top=a.rail+18,end=pos(id).y-pos(id).h/2;
   const part='M'+x+' '+top+' V'+end;
   out+='<path class="halo" d="'+part+'"/><path class="wire maybe" d="'+part+'"/>'+
@@ -1085,7 +1076,7 @@ function draw(){
 }
 // The same generation can have several elevations. Highlight the actual
 // elevation under the pointer and keep its generation number on each tier.
-let tiers=[],guidePerson=null,guideY=null;
+let tiers=[],guidePerson=null,guideY=null,guideRow=null;
 function generationLabel(g){
  if(!g)return '0';
  const n=Math.abs(g);
@@ -1093,6 +1084,7 @@ function generationLabel(g){
  return (g>0?'+':'−')+'X'.repeat(Math.floor(n/10))+units[n%10];
 }
 function prepareScale(){
+ sky.classList.remove('tier-hover');
  const levels=new Map();
  for(const p of positions.values()){
   if(!levels.has(p.row))levels.set(p.row,[]);
@@ -1102,8 +1094,8 @@ function prepareScale(){
  tiers=[...levels].sort(([a],[b])=>a-b).map(([row,ys])=>({row,g:base-row,y:Math.max(...ys),top:Math.min(...ys)}));
  const pad=pos(root).h/2+34;
  for(const t of tiers){t.top-=pad;t.y+=pad}
- guidePerson=null;guideY=null;
- $('#generation').innerHTML=tiers.map(({g})=>'<span><b>'+generationLabel(g)+'</b></span>').join('');
+ guidePerson=null;guideY=null;guideRow=null;
+ $('#generation').innerHTML=tiers.map(({g,row})=>'<span data-tier="'+row+'"><b>'+generationLabel(g)+'</b></span>').join('');
 }
 function scalePaint(){
  const person=pos(guidePerson);
@@ -1111,6 +1103,7 @@ function scalePaint(){
  let closest=null,last=-50;
  const dist=t=>Math.max(0,t.top-near,near-t.y);
  if(near!=null)for(const t of tiers)if(closest===null||dist(t)<dist(closest))closest=t;
+ if(guideRow!==null)closest=tiers.find(t=>t.row===guideRow);
  const marks=$('#generation').children;
  const coord=t=>Math.round(ty+z*(t.top+t.y)/2);
  const guides=$('#guides');
@@ -1125,12 +1118,27 @@ function scalePaint(){
   el.style.height=height+'px';
   el.style.transform='translateY('+top+'px)';
   if(el.firstElementChild)el.firstElementChild.style.top=Math.min(Math.max(height/2,15-top),Math.max(12,Math.min(height-12,sky.clientHeight-top-15)))+'px';
-  if(person&&active)ribbon='<i style="top:'+top+'px;height:'+height+'px"></i>';
+  if((person||guideRow!==null)&&active)ribbon='<i style="top:'+top+'px;height:'+height+'px"></i>';
  }
  if(guides.innerHTML!==ribbon)guides.innerHTML=ribbon;
 }
+function selectTier(row){
+ if(row===guideRow)return;
+ guideRow=row;guidePerson=null;guideY=null;
+ sky.classList.toggle('tier-hover',row!==null);
+ for(const el of $$('#nodes .node'))el.classList.toggle('in-tier',pos(el.dataset.id)?.row===row);
+ scalePaint();
+}
+$('#generation').addEventListener('pointerover',e=>{
+ const mark=e.target.closest('[data-tier]');
+ if(mark)selectTier(Number(mark.dataset.tier));
+});
+$('#generation').addEventListener('pointerout',e=>{
+ if(!e.relatedTarget?.closest?.('[data-tier]'))selectTier(null);
+});
+$('#generation').addEventListener('pointerleave',()=>selectTier(null));
 sky.addEventListener('pointermove',e=>{
- if(e.pointerType==='touch'||moving||motion)return;
+ if(e.pointerType==='touch'||moving||motion||guideRow!==null)return;
  if(!guidePerson){guideY=e.clientY-sky.getBoundingClientRect().top;scalePaint()}
 });
 sky.addEventListener('pointerleave',()=>{guideY=guidePerson=null;scalePaint()});
@@ -1255,6 +1263,7 @@ function sample(){
  let [a,b]=[...pointers.values()];return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}:a
 }
 sky.onpointerdown=e=>{
+ if(e.target.closest('#generation'))return;
  stopZoom();
  if(e.button&&e.button!==1)return;
  if(!pointers.size){moving=false;disarm=0}
