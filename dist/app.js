@@ -658,9 +658,10 @@ function readableLevel(scale){
 function refreshLabels(){
  const level=motion?.level??readableLevel(z);
  const ink=sky.style;
- ink.setProperty('--wire-width',(Math.min(3,1.35+z*2)/z).toFixed(2)+'px');
- ink.setProperty('--halo-width',(Math.min(7,3.2+z*4)/z).toFixed(2)+'px');
- ink.setProperty('--trace-width',(Math.min(4.5,2.4+z*2.6)/z).toFixed(2)+'px');
+ ink.setProperty('--wire-width',(Math.min(4.6,2.1+z*2.35)/z).toFixed(2)+'px');
+ ink.setProperty('--halo-width',(Math.min(9,4.7+z*4.4)/z).toFixed(2)+'px');
+ ink.setProperty('--trace-width',(Math.min(6.3,3.2+z*3.1)/z).toFixed(2)+'px');
+ ink.setProperty('--dash-unit',Math.max(1,.46/z).toFixed(2)+'px');
  ink.setProperty('--stripe',Math.min(16,Math.max(4,3.8/z)).toFixed(2)+'px');
  sky.classList.toggle('initials',z<.185);
  sky.classList.toggle('family-view',z<.255);

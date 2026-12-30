@@ -138,7 +138,7 @@ main:has(#lineage:not([hidden])) .key{visibility:hidden}
 #sky.choose .nodeadd,#sky.choose .peers{display:none}
 .node,.knot{transition:opacity .15s ease}
 .wire,.halo{stroke:currentColor;stroke-width:var(--wire-width);stroke-linecap:round;stroke-linejoin:round;fill:none}
-.halo{stroke:var(--stage);stroke-width:var(--halo-width)}
+.halo{stroke:var(--stage);stroke:color-mix(in srgb,currentColor 21%,var(--stage));stroke-width:var(--halo-width)}
 .whole .knot{opacity:.94}
 #sky.lit .knot:not(.lit-group){opacity:.14}
 #sky.lit .node:not(.lit-person){opacity:.36}
@@ -290,8 +290,8 @@ main:has(#lineage:not([hidden])) .hypothesisCount{display:none}
 }
 
 /* Kinship uses the same palette at every zoom level. */
-#sky .wire.maybe,#sky .guess .wire{stroke:#96591c;stroke-dasharray:10 9}
-#sky .household.step .wire{stroke:#59688c;stroke-dasharray:20 10}
+#sky .wire.maybe,#sky .guess .wire{stroke:#96591c;stroke-dasharray:calc(12 * var(--dash-unit)) calc(11 * var(--dash-unit))}
+#sky .household.step .wire{stroke:#59688c;stroke-dasharray:calc(21 * var(--dash-unit)) calc(12 * var(--dash-unit))}
 .household.step{color:#485879}
 .household.guess,.query{color:#8e531c}
 .bond rect,.query circle{fill:var(--bar);stroke:currentColor;stroke-width:2}

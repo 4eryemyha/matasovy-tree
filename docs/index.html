@@ -143,7 +143,7 @@ main:has(#lineage:not([hidden])) .key{visibility:hidden}
 #sky.choose .nodeadd,#sky.choose .peers{display:none}
 .node,.knot{transition:opacity .15s ease}
 .wire,.halo{stroke:currentColor;stroke-width:var(--wire-width);stroke-linecap:round;stroke-linejoin:round;fill:none}
-.halo{stroke:var(--stage);stroke-width:var(--halo-width)}
+.halo{stroke:var(--stage);stroke:color-mix(in srgb,currentColor 21%,var(--stage));stroke-width:var(--halo-width)}
 .whole .knot{opacity:.94}
 #sky.lit .knot:not(.lit-group){opacity:.14}
 #sky.lit .node:not(.lit-person){opacity:.36}
@@ -295,8 +295,8 @@ main:has(#lineage:not([hidden])) .hypothesisCount{display:none}
 }
 
 /* Kinship uses the same palette at every zoom level. */
-#sky .wire.maybe,#sky .guess .wire{stroke:#96591c;stroke-dasharray:10 9}
-#sky .household.step .wire{stroke:#59688c;stroke-dasharray:20 10}
+#sky .wire.maybe,#sky .guess .wire{stroke:#96591c;stroke-dasharray:calc(12 * var(--dash-unit)) calc(11 * var(--dash-unit))}
+#sky .household.step .wire{stroke:#59688c;stroke-dasharray:calc(21 * var(--dash-unit)) calc(12 * var(--dash-unit))}
 .household.step{color:#485879}
 .household.guess,.query{color:#8e531c}
 .bond rect,.query circle{fill:var(--bar);stroke:currentColor;stroke-width:2}
@@ -1117,9 +1117,10 @@ function readableLevel(scale){
 function refreshLabels(){
  const level=motion?.level??readableLevel(z);
  const ink=sky.style;
- ink.setProperty('--wire-width',(Math.min(3,1.35+z*2)/z).toFixed(2)+'px');
- ink.setProperty('--halo-width',(Math.min(7,3.2+z*4)/z).toFixed(2)+'px');
- ink.setProperty('--trace-width',(Math.min(4.5,2.4+z*2.6)/z).toFixed(2)+'px');
+ ink.setProperty('--wire-width',(Math.min(4.6,2.1+z*2.35)/z).toFixed(2)+'px');
+ ink.setProperty('--halo-width',(Math.min(9,4.7+z*4.4)/z).toFixed(2)+'px');
+ ink.setProperty('--trace-width',(Math.min(6.3,3.2+z*3.1)/z).toFixed(2)+'px');
+ ink.setProperty('--dash-unit',Math.max(1,.46/z).toFixed(2)+'px');
  ink.setProperty('--stripe',Math.min(16,Math.max(4,3.8/z)).toFixed(2)+'px');
  sky.classList.toggle('initials',z<.185);
  sky.classList.toggle('family-view',z<.255);
