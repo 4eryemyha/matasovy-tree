@@ -372,7 +372,12 @@ main .bottom{left:max(3.3%,calc(var(--ruler) + 12px));z-index:4}
 
 #surface{will-change:transform}
 #sky.family-view #nodes .person .txt,#sky.family-view #nodes .portrait{visibility:hidden}
-#sky.family-view .node,#sky.family-view .knot{transition:none}
+/* Keep the same gentle fade at overview and detail scales. */
+#sky .node,#sky .knot{transition:opacity .2s ease-out}
+#sky.lit.preview-kin .node:not(.lit-person){opacity:.61}
+#sky.lit.preview-kin .knot:not(.lit-group){opacity:.38}
+#sky .person:hover{transform:none}
+@media(prefers-reduced-motion:reduce){#sky .node,#sky .knot{transition:none}}
 #sky.grab #nodes,#sky.grab #links{pointer-events:none}
 </style>
 </head>
@@ -1414,6 +1419,7 @@ function light(ids,groups,steps=[]){
  $('#traced').innerHTML=steps.map(s=>inkRoute(s.f,[s.from,s.to])).join('');
 }
 function emphasize(group){
+ cancelHover();
  if(choosing||activeTrail||moving)return;
  const ids=new Set(group==='direct'?kin.direct:kin.others);
  const groups=new Set();
@@ -1430,7 +1436,27 @@ for(const btn of $$('[data-group-view]')){
  btn.onpointerleave=()=>peek(null);
  btn.onfocus=()=>emphasize(btn.dataset.groupView);btn.onblur=()=>peek(null)
 }
+// Brief crossings should not dim the whole canvas. Hold the previous
+// selection through the gap between neighbouring cards.
+let hoverTimer=0,hoverTarget=null,hoverX=0,hoverY=0;
+function cancelHover(){
+ if(hoverTimer)clearTimeout(hoverTimer);
+ hoverTimer=0;hoverTarget=null;
+}
+function hoverIntent(id,e){
+ if(motion||moving||choosing||activeTrail||D.open||e.pointerType==='touch')return;
+ if(id===guidePerson){cancelHover();return}
+ if(hoverTimer&&id===hoverTarget&&(!id||Math.hypot(e.clientX-hoverX,e.clientY-hoverY)<6))return;
+ cancelHover();
+ hoverTarget=id;hoverX=e.clientX;hoverY=e.clientY;
+ hoverTimer=setTimeout(()=>{
+  hoverTimer=0;
+  if(!motion&&!moving&&!activeTrail&&!choosing&&!D.open&&guideRow===null)peek(id);
+ },id?(z<.255?165:125):185);
+}
 function peek(id){
+ cancelHover();
+ sky.classList.toggle('preview-kin',!!id&&!activeTrail&&!choosing);
  guidePerson=id;scalePaint();
  if(activeTrail||choosing||moving)return;
  let ids=new Set(),groups=new Set();
@@ -1455,11 +1481,13 @@ function pathBar(){
  bar.innerHTML='<div class="routeKind">'+esc(kindText(activeTrail))+'</div><div class="chain">'+[root,...steps.map(s=>s.to)].map((q,i)=>'<button data-hop="'+q+'"><small>'+esc(i?relation(steps[i-1]):'Начало')+'</small>'+esc(nick(by(q)))+'</button>').join('<span class="dash"></span>')+'</div>';
 }
 function resetTrail(){
+ cancelHover();sky.classList.remove('preview-kin');
  activeTrail=null;choosing=false;
  sky.classList.remove('choose');
  light(new Set(),new Set());pathBar()
 }
 function trace(id){
+ cancelHover();sky.classList.remove('preview-kin');
  stopZoom();
  if(id===root){resetTrail();return}
  if(!kin.related.has(id)){msg('Между этими людьми пока нет связи');return}
@@ -1643,6 +1671,7 @@ function scalePaint(){
 }
 function selectTier(row){
  if(row===guideRow)return;
+ cancelHover();if(guidePerson)peek(null);
  guideRow=row;guidePerson=null;guideY=null;
  sky.classList.toggle('tier-hover',row!==null);
  for(const el of $$('#nodes .node'))el.classList.toggle('in-tier',pos(el.dataset.id)?.row===row);
@@ -1663,7 +1692,7 @@ sky.addEventListener('pointermove',e=>{
   if(!guideFrame)guideFrame=requestAnimationFrame(()=>{guideFrame=0;scalePaint()});
  }
 });
-sky.addEventListener('pointerleave',()=>{guideY=guidePerson=null;scalePaint()});
+sky.addEventListener('pointerleave',()=>{guideY=null;if(guidePerson||hoverTimer)peek(null);else scalePaint()});
 let lastOverview=null,lastPercent='',dragFrame=0;
 function queuePaint(){
  if(!dragFrame)dragFrame=requestAnimationFrame(()=>{dragFrame=0;paint()});
@@ -1770,7 +1799,7 @@ function stepZoom(time){
 }
 function smoothZoom(value,x=sky.clientWidth/2,y=sky.clientHeight/2){
  const target=clamp(value);
- if(reduceZoom.matches){stopZoom();zoom(target,x,y);return}
+ if(reduceZoom.matches){stopZoom();peek(null);zoom(target,x,y);return}
  const now=performance.now();
  if(!motion){
   peek(null);
@@ -1823,9 +1852,19 @@ window.onresize=()=>{
  if(trail){trace(trail);return}
  z=clamp(z);tx=w/2+cardW*x-pos(id).x*z;ty=h/2+pos(id).h*y-pos(id).y*z;paint();
 };
-function pointed(target){return target?.closest?.('.node')?.querySelector('[data-person]')?.dataset.person}
-sky.addEventListener('pointerover',e=>{if(!motion&&e.pointerType!=='touch'&&pointed(e.target)!==pointed(e.relatedTarget))peek(pointed(e.target))});
-sky.addEventListener('pointerout',e=>{if(e.pointerType!=='touch'&&pointed(e.target)&&!pointed(e.relatedTarget))peek(null)});
+function pointed(target){return target?.closest?.('.node')?.dataset.id||null}
+sky.addEventListener('pointerover',e=>{
+ const id=pointed(e.target);
+ if(id&&id!==pointed(e.relatedTarget))hoverIntent(id,e);
+});
+sky.addEventListener('pointermove',e=>{
+ if(e.buttons||moving||motion||guideRow!==null||e.pointerType==='touch')return;
+ const id=pointed(e.target);
+ if(id||guidePerson||hoverTimer)hoverIntent(id,e);
+});
+sky.addEventListener('pointerout',e=>{
+ if(pointed(e.target)&&!pointed(e.relatedTarget))hoverIntent(null,e);
+});
 sky.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))peek(pointed(e.target))});
 sky.addEventListener('focusout',()=>peek(null));
 sky.addEventListener('click',e=>{
