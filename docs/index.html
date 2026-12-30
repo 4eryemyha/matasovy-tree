@@ -305,12 +305,11 @@ main:has(#lineage:not([hidden])) .hypothesisCount{display:none}
 #sky.whole:not(.family-view) .direct .person{border:2px solid #67977b}
 #sky.whole:not(.family-view) .direct.inferred .person{border-style:dashed}
 .scene-list{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
-.scene-list button,#babkinOpen{pointer-events:auto;background:var(--bar);color:var(--brand);border:1px solid #aebfad;border-radius:10px}
+.scene-list button{pointer-events:auto;background:var(--bar);color:var(--brand);border:1px solid #aebfad;border-radius:10px}
 .scene-list button{font-weight:550;padding:9px 11px;font-size:.94rem}
-.scene-list button:hover,#babkinOpen:hover{background:var(--wash);border-color:var(--brand)}
+.scene-list button:hover{background:var(--wash);border-color:var(--brand)}
 .path-tools{gap:10px}
 @media(min-width:881px) and (max-width:1499px){#sky{top:94px;bottom:84px}}
-@media(max-width:1110px){#babkinOpen{display:none}}
 
 .short-name{display:none}
 #sky.names-only .node .person>*:not(.short-name){visibility:hidden}
@@ -367,7 +366,6 @@ main:has(#lineage:not([hidden])) .hypothesisCount{display:none}
 <div id="branches" hidden><button data-group-view="direct"><i></i>Прямая линия <b id="directCount"></b></button><button data-group-view="other"><i></i>Другие ветви <b id="otherCount"></b></button></div>
 <div class="path-tools">
 <div class="key" aria-hidden="true"><span><i data-i="heart"></i>Пара</span><span><i data-i="tree"></i>Дети</span></div>
-<button id="babkinOpen" data-go="babkin" class="secondary" title="Архип и Филат на основном дереве">Бабкины</button>
 <button id="pathToggle" class="secondary" data-go="path" aria-pressed="false"><i data-i="branch"></i><span>Путь родства</span></button>
 </div>
 </div>
