@@ -1086,6 +1086,12 @@ function draw(){
 // The same generation can have several elevations. Highlight the actual
 // elevation under the pointer and keep its generation number on each tier.
 let tiers=[],guidePerson=null,guideY=null;
+function generationLabel(g){
+ if(!g)return '0';
+ const n=Math.abs(g);
+ const units=['','I','II','III','IV','V','VI','VII','VIII','IX'];
+ return (g>0?'+':'−')+'X'.repeat(Math.floor(n/10))+units[n%10];
+}
 function prepareScale(){
  const levels=new Map();
  for(const p of positions.values()){
@@ -1097,7 +1103,7 @@ function prepareScale(){
  const pad=pos(root).h/2+34;
  for(const t of tiers){t.top-=pad;t.y+=pad}
  guidePerson=null;guideY=null;
- $('#generation').innerHTML=tiers.map(({g})=>'<span><b>'+(g>0?'+'+g:g<0?'−'+(-g):'0')+'</b></span>').join('');
+ $('#generation').innerHTML=tiers.map(({g})=>'<span><b>'+generationLabel(g)+'</b></span>').join('');
 }
 function scalePaint(){
  const person=pos(guidePerson);
