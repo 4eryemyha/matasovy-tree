@@ -651,7 +651,7 @@ const rest=[0,0,1];
 function readableLevel(scale){
  if(scale>=.76)return .81;
  if(scale>=.345)return Math.max(.47,Math.min(.635,scale));
- if(scale>=.255)return .385;
+ if(scale>=.185)return .385;
  return .29
 }
 let wireZoom=0,lastStripe=0;
@@ -662,7 +662,7 @@ function refreshLabels(){
  if(!wireZoom||Math.abs(z-wireZoom)>.085*wireZoom){
   const lines=$('#links').style;
   wireZoom=z;
-  lines.setProperty('--wire-width',(Math.min(4.6,2.1+z*2.35)/z).toFixed(2)+'px');
+  lines.setProperty('--wire-width',(Math.min(3.6,1.65+z*1.85)/z).toFixed(2)+'px');
   lines.setProperty('--halo-width',(Math.min(9,4.7+z*4.4)/z).toFixed(2)+'px');
   lines.setProperty('--trace-width',(Math.min(6.3,3.2+z*3.1)/z).toFixed(2)+'px');
   lines.setProperty('--dash-unit',Math.max(1,.46/z).toFixed(2)+'px');
@@ -673,9 +673,9 @@ function refreshLabels(){
  }
  const level=z<.345 ? .385 : Math.round((motion?.level??readableLevel(z))*100)/100;
  sky.classList.toggle('initials',z<.185);
- sky.classList.toggle('family-view',z<.255);
- sky.classList.toggle('names-only',z>=.185&&z<.255);
- if(z<.255||level===lastDetailScale)return;
+ sky.classList.toggle('family-view',z<.345);
+ sky.classList.toggle('names-only',z>=.185&&z<.375);
+ if(z<.345||level===lastDetailScale)return;
  lastDetailScale=level;
  const detail=ramp(.769,.81,level),photo=ramp(.426,.47,level);
  const spread=ramp(.71,.635,level),stack=ramp(.769,.707,level),grow=ramp(.635,.47,level);
@@ -942,7 +942,7 @@ function hoverIntent(id,e){
  hoverTimer=setTimeout(()=>{
   hoverTimer=0;
   if(!motion&&!moving&&!activeTrail&&!choosing&&!D.open&&guideRow===null)peek(id);
- },id?(z<.255?165:125):185);
+ },id?(z<.375?165:125):185);
 }
 function peek(id){
  cancelHover();
