@@ -422,7 +422,11 @@ function layout(){
   const right=(x,list)=>run(maternal+.24+x,list);
   right(.55,[163,164]);right(2.9,[68,159]);right(3.4,[160,174]);
   right(.4,[162,161]);right(3.9,[170]);
-  right(.1,[169,165,166]);right(.6,[167]);right(.6,[168]);
+  right(.1,[169,165,166]);right(.6,[167]);right(.6,[168,185]);
+  right(2.1,[187,186,188]);right(3.1,[189]);
+  right(5.5,[192,193,194,195]);right(10.1,[198,199,200,201,202]);
+  right(7,[190,191]);right(12.1,[196,197]);
+  right(6.35,[182,183]);right(6.35,[184]);
   // Fit each household, including a partner, between the first child
   // and the far end of the rail. Recompute the span on family updates.
   const households=children('I37').filter(i=>i!=='I35').map(i=>
@@ -1031,6 +1035,7 @@ function visitBranch(id){
 }
 // These shortcuts only move the camera. The complete canvas stays intact.
 const scenes={
+ foma:['I182','I183','I168','I190','I196','I167','I202'],
  zem:['I175','I176','I177','I178','I179','I180','I181'],
  ivans:['I116','I122','I109','I107'],
  archip:['I107','I108','I109','I110','I111','I112','I113','I127','I128','I172'],
@@ -1047,7 +1052,7 @@ function visitScene(key){
  const width=pts=>Math.max(...pts.map(q=>q.x))-Math.min(...pts.map(q=>q.x))+cardW+80;
  // At phone widths start on the two people named by the shortcut.
  if(w<(key==='alimov'?600:980)&&(w-84)/width(points)<.345){
-  const pair={zem:['I176','I177'],ivans:['I116','I122','I109'],archip:['I107','I109','I111'],babkin:['I107','I67'],children:['I37','I62'],alimov:['I10','I33','I11'],filat:['I67','I104']};
+  const pair={foma:['I182','I183'],zem:['I176','I177'],ivans:['I116','I122','I109'],archip:['I107','I109','I111'],babkin:['I107','I67'],children:['I37','I62'],alimov:['I10','I33','I11'],filat:['I67','I104']};
   points=pair[key].map(pos);
  }
  const top=Math.min(...points.map(q=>q.y-q.h/2)),bottom=Math.max(...points.map(q=>q.y+q.h/2));

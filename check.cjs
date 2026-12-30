@@ -127,7 +127,7 @@ for(const w of [320,390,600,768,1920]){
    assert.equal(pos('I6').x+pos('I7').x,pos('I13').x+pos('I9').x);
    assert(!pos('I170')&&pos('I107')&&pos('I168'));
    for(const [id,p] of positions)assert(!by(id).inferred);
-   assert.equal(pos('I168').x,pos('I62').x);
+   assert.equal(pos('I182').x,pos('I62').x);
    assert.equal(pos('I171').x,pos('I35').x);
    assert.equal(pos('I67').x,mid([pos('I171').x,pos('I108').x]));
    assert(pos('I107').x<pos('I62').x);
@@ -163,7 +163,7 @@ for(const w of [320,390,600,768,1920]){
     const rail=rails.find(a=>a.p.includes(id));
     assert(Math.abs(rail.x-mid(rail.c.map(i=>pos(i).x)))<=.51,'Центр скобки '+id+' / '+w);
    }
-   assert.equal(positions.size,158);
+   assert.equal(positions.size,179);
    const filatRails=rails.filter(a=>a.p.includes('I67'));
    assert.equal(filatRails.length,2);
    assert.equal(filatRails[0].rail,filatRails[1].rail);
