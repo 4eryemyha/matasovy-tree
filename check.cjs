@@ -121,10 +121,10 @@ for(const w of [320,390,600,768,1920]){
   }
   const rails=links.filter(a=>a.c.length);
   if(m==='line'){
-   for(const pair of rails.filter(a=>a.p.length===2)){
-    const [l,r]=pair.p.map(id=>rails.find(b=>b.c.includes(id)));
-    if(l?.p.length===2&&r?.p.length===2)assert(Math.abs(pair.x-(l.x+r.x)/2)<.01,'Баланс '+pair.p);
-   }
+   for(const f of rails)if(f.p.length===1)assert.equal(pos(f.p[0]).x,pos(f.c[0]).x,'Один родитель '+f.p);
+   assert.equal(pos('I168').x,pos('I165').x);
+   assert.equal(pos('I167').x,pos('I165').x);
+   assert.equal(pos('I6').x+pos('I7').x,pos('I13').x+pos('I9').x);
    assert(!pos('I170')&&pos('I107')&&pos('I168'));
    for(const [id,p] of positions)assert(!by(id).inferred);
    assert.equal(pos('I168').x,pos('I62').x);
@@ -134,8 +134,13 @@ for(const w of [320,390,600,768,1920]){
    assert(!kin.up.has('I107'));
    for(const a of rails.filter(a=>a.p.length===2)){
     const [l,r]=a.p;
-    for(const i of classify(l,'line').up)assert(pos(i).x<=pos(l).x);
-    for(const i of classify(r,'line').up)assert(pos(i).x>=pos(r).x);
+    // A lone parent is centred. That parent's own couple may use
+    // half a pitch on the empty side, but cannot enter a sibling branch.
+    const left=classify(l,'line').up,right=classify(r,'line').up;
+    const allowance=left.size&&right.size?0:(cardW+42)/2;
+    for(const i of left)assert(pos(i).x<=pos(l).x+allowance);
+    for(const i of right)assert(pos(i).x>=pos(r).x-allowance);
+    for(const i of left)for(const k of right)assert(pos(i).x+cardW+32<=pos(k).x);
    }
    const pitch=cardW+42;
    assert(Math.abs(pos('I5').x-pos('I30').x)<4*pitch,'Ширина Наталья — Александр');
@@ -159,6 +164,9 @@ for(const w of [320,390,600,768,1920]){
     assert(Math.abs(rail.x-mid(rail.c.map(i=>pos(i).x)))<=.51,'Центр скобки '+id+' / '+w);
    }
    assert.equal(positions.size,158);
+   const filatRails=rails.filter(a=>a.p.includes('I67'));
+   assert.equal(filatRails.length,2);
+   assert.equal(filatRails[0].rail,filatRails[1].rail);
    for(const [id,p] of positions)if(p.row<pos('I62').row){
     if(by(id).surname.startsWith('Бабкин'))assert(p.x+cardW/2<pos('I62').x-cardW/2,'Над Прасковьей '+id);
     if(by(id).surname.startsWith('Стариков'))assert(p.x-cardW/2>pos('I37').x+cardW/2);

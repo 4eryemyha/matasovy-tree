@@ -364,3 +364,8 @@ main .bottom{left:max(3.3%,calc(var(--ruler) + 12px));z-index:4}
  main .intro #branches{top:auto;bottom:6px;left:12px;transform:none}
  main .bottom{left:6px}
 }
+
+#surface{will-change:transform}
+#sky.family-view #nodes .person .txt,#sky.family-view #nodes .portrait{visibility:hidden}
+#sky.family-view .node,#sky.family-view .knot{transition:none}
+#sky.grab #nodes,#sky.grab #links{pointer-events:none}

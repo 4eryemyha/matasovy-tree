@@ -369,6 +369,11 @@ main .bottom{left:max(3.3%,calc(var(--ruler) + 12px));z-index:4}
  main .intro #branches{top:auto;bottom:6px;left:12px;transform:none}
  main .bottom{left:6px}
 }
+
+#surface{will-change:transform}
+#sky.family-view #nodes .person .txt,#sky.family-view #nodes .portrait{visibility:hidden}
+#sky.family-view .node,#sky.family-view .knot{transition:none}
+#sky.grab #nodes,#sky.grab #links{pointer-events:none}
 </style>
 </head>
 <body>
@@ -586,8 +591,7 @@ function ancestorGrid(){
   }
   if(next.length)levels.push(next);
  }
- // Build from the oldest households down. Empty partner slots have
- // the same width as a known parent, even on a one-sided line.
+ // Build from the oldest households down, allocating only known parents.
  positions.clear();edges=[];
  positions.set(root,{x:0,row:0});
  function branch(id,depth){
@@ -597,19 +601,21 @@ function ancestorGrid(){
   // The inward edge of each subtree belongs above its own partner.
   // Reserve only actual ancestors, plus a partner slot and the stepfather.
   const step=id==='I67';
-  const arm=left?.step&&!pair[1] ? .5 : Math.max(.5,left?left.hi+.5:0,right ? .5-right.lo : 0);
-  const lo=Math.min(-.5,left?left.lo-arm:0);
-  const hi=Math.max(step?1.5:.5,right?right.hi+arm:0,left?left.hi-arm:0);
-  return {id,pair,depth,left,right,arm,step,lo,hi};
+  const half=pair.every(Boolean) ? .5 : 0;
+  const dxL=half&&left&&!(left.half===0&&!right) ? -half-left.hi : -half;
+  const dxR=half&&right&&!(right.half===0&&!left) ? half-right.lo : half;
+  const lo=Math.min(-half,left?left.lo+dxL:0,right?right.lo+dxR:0);
+  const hi=Math.max(step?1.5:half,right?right.hi+dxR:0,left?left.hi+dxL:0);
+  return {id,pair,depth,left,right,dxL,dxR,half,step,lo,hi};
  }
  function place(tree,cx){
   if(!tree)return;
-  const {id,pair,depth,left,right,arm}=tree;
+  const {id,pair,depth,left,right,dxL,dxR,half}=tree;
   for(const [i,p] of pair.entries())if(p&&!positions.has(p))
-   positions.set(p,{x:(cx+i-.5)*pitch,row:-depth-1});
+   positions.set(p,{x:(cx+(i?half:-half))*pitch,row:-depth-1});
   edges.push({p:pair.filter(Boolean),c:[id],row:0-depth,coParentsOnly:fam(id).coParentsOnly,divorced:fam(id).divorced});
   if(tree.step&&!positions.has('I107'))positions.set('I107',{x:(cx+1.5)*pitch,row:-depth-1});
-  place(left,cx-arm);place(right,cx+arm);
+  place(left,cx+dxL);place(right,cx+dxR);
  }
  place(branch(root,0),0);
  updateCounts(levels.length);
@@ -1132,7 +1138,7 @@ function prepareLabels(){
   name.solo=anchor(name,w/2,h/2,Math.min((w-48)/name.w,(h-18)/name.h,(mobile?64:76)/name.h));
   if(initials)initials.far=anchor(initials,w/2,h/2,Math.min((w-44)/initials.w,(h-14)/initials.h));
   if(initials)pose(initials,initials.far,initials.far,1);
-  return {pic,parts}
+  return {pic,parts,point:pos(button.dataset.person)}
  });
  lastDetailScale=0
 }
@@ -1153,18 +1159,28 @@ function readableLevel(scale){
  if(scale>=.255)return .385;
  return .29
 }
+let wireZoom=0,lastStripe=0;
 function refreshLabels(){
- const level=motion?.level??readableLevel(z);
  const ink=sky.style;
- ink.setProperty('--wire-width',(Math.min(4.6,2.1+z*2.35)/z).toFixed(2)+'px');
- ink.setProperty('--halo-width',(Math.min(9,4.7+z*4.4)/z).toFixed(2)+'px');
- ink.setProperty('--trace-width',(Math.min(6.3,3.2+z*3.1)/z).toFixed(2)+'px');
- ink.setProperty('--dash-unit',Math.max(1,.46/z).toFixed(2)+'px');
- ink.setProperty('--stripe',Math.min(16,Math.max(4,3.8/z)).toFixed(2)+'px');
+ const viewW=sky.clientWidth,viewH=sky.clientHeight;
+ // Keep inherited SVG variables off the thousands of card descendants.
+ if(!wireZoom||Math.abs(z-wireZoom)>.085*wireZoom){
+  const lines=$('#links').style;
+  wireZoom=z;
+  lines.setProperty('--wire-width',(Math.min(4.6,2.1+z*2.35)/z).toFixed(2)+'px');
+  lines.setProperty('--halo-width',(Math.min(9,4.7+z*4.4)/z).toFixed(2)+'px');
+  lines.setProperty('--trace-width',(Math.min(6.3,3.2+z*3.1)/z).toFixed(2)+'px');
+  lines.setProperty('--dash-unit',Math.max(1,.46/z).toFixed(2)+'px');
+ }
+ const stripe=Math.min(16,Math.max(4,Math.round(3.8/z)));
+ if(stripe!==lastStripe&&z>=.255){
+  $('#nodes').style.setProperty('--stripe',stripe+'px');lastStripe=stripe;
+ }
+ const level=z<.345 ? .385 : Math.round((motion?.level??readableLevel(z))*100)/100;
  sky.classList.toggle('initials',z<.185);
  sky.classList.toggle('family-view',z<.255);
  sky.classList.toggle('names-only',z>=.185&&z<.255);
- if(level===lastDetailScale)return;
+ if(z<.255||level===lastDetailScale)return;
  lastDetailScale=level;
  const detail=ramp(.769,.81,level),photo=ramp(.426,.47,level);
  const spread=ramp(.71,.635,level),stack=ramp(.769,.707,level),grow=ramp(.635,.47,level);
@@ -1173,7 +1189,13 @@ function refreshLabels(){
  ink.setProperty('--photo',photo.toFixed(3));
  ink.setProperty('--additional',more.toFixed(3));
  sky.classList.toggle('simple',detail<.1);
- for(const {pic,parts} of labelPoses){
+ const animate=motion&&Math.abs(z-motion.target)>.0001;
+ const right=viewW+cardW*z,bottom=viewH+cardW*z;
+ for(const {pic,parts,point} of labelPoses){
+  if(animate&&point){
+   const x=point.x*z+tx,y=point.y*z+ty;
+   if(x<-cardW*z||x>right||y<-cardW*z||y>bottom)continue;
+  }
   pose(pic,rest,pic.near,spread);
   for(let i=0;i<parts.length;i++){
    const t=parts[i];
@@ -1243,29 +1265,24 @@ function planWires(){
   const low=f.c.length?Math.min(...f.c.map(i=>pos(i).y-pos(i).h/2)):y+stepY-cardH/2;
   const floor=f.p.length?y+pos(f.p[0]).h/2:low-rowGap(f.row);
   const span=low-floor;
-  const inset=Math.min(ordinaryGap()-20,span/2,.61*spacingY.turn);
-  let rail=pos(f.p[0])?.curated?low-Math.min(span-28,Math.max(38,inset)):floor+span*(.5+(spacingY.turn-80)*.002);
-  if(pos(f.p[0])?.curated){
-   // Long stems bend beside their own tier, outside neighbouring cards.
-   if(['I28','I36','I107','I111'].includes(f.p[0])||f.p.includes('I67')&&f.p.length===2)
-    rail=floor+Math.min(span/2,inset);
-   if(f.p.length===1&&mates(f.p[0]).length){
-    rail=Math.max(floor+22,rail-46);
-    if(f.p.includes('I67'))rail=Math.max(floor+span/2+21,rail);
-   }
-   if(f.p.includes('I63')&&f.p.length===2)rail=Math.max(rail,low-ordinaryGap()+17);
-  }
+  // The target tier defines the shared rail. Only overlapping runs
+  // need separate lanes. Keep the centre clear of unrelated cards.
+  const stacked=span>rowGap()+1;
+  const obstacle=stacked&&[...positions.values()].some(p=>p.y>floor&&p.y<low&&p.x+cardW/2>left-20&&p.x-cardW/2<right+20);
+  const lane=obstacle?ordinaryGap():Math.min(span,rowGap());
+  const ratio=Math.max(.4,Math.min(.6,.5+(spacingY.turn-80)*.002));
+  let rail=low-lane*ratio;
   return {...f,x,y,left,right,k,rail,from:f.p.length===2?y+11:floor,to:low}
  });
  // Disjoint horizontal spans use the same height. A shared interval uses separate lanes.
  for(const level of new Set(routes.map(a=>a.row))){
-  const group=routes.filter(a=>a.row===level&&!pos(a.p[0])?.curated).sort((a,b)=>a.x-b.x);
+  const group=routes.filter(a=>a.row===level).sort((a,b)=>a.x-b.x);
   const sorted=group.filter(a=>a.c.length);
 
   const packed=[];
   for(const a of sorted.filter(a=>a.right-a.left>=1).sort((a,b)=>a.left-b.left)){
    const tail=packed[packed.length-1];
-   if(!tail||a.left>tail.end+14)packed.push({end:a.right,items:[a]});
+   if(!tail||a.left>tail.end+14||Math.abs(a.to-tail.items[0].to)>1)packed.push({end:a.right,items:[a]});
    else{tail.items.push(a);tail.end=Math.max(tail.end,a.right)}
   }
   for(const {items} of packed){
@@ -1275,7 +1292,7 @@ function planWires(){
     if(!a.p.length||a.x<mid(a.c.map(id=>pos(id).x)))lanes.unshift(a);
     else lanes.push(a);
    }
-   const pitch=Math.min(72,(rowGap(level)-36)/(lanes.length-1));
+   const pitch=Math.min(48,(rowGap(level)-76)/(lanes.length-1));
    lanes.forEach((a,i)=>a.rail+=(i-(lanes.length-1)/2)*pitch);
   }
  }
@@ -1576,7 +1593,7 @@ function draw(){
 }
 // The same generation can have several elevations. Highlight the actual
 // elevation under the pointer and keep its generation number on each tier.
-let tiers=[],guidePerson=null,guideY=null,guideRow=null;
+let guideFrame=0,tiers=[],guidePerson=null,guideY=null,guideRow=null;
 function generationLabel(g){
  if(!g)return '0';
  const n=Math.abs(g);
@@ -1605,6 +1622,7 @@ function scalePaint(){
  if(near!=null)for(const t of tiers)if(closest===null||dist(t)<dist(closest))closest=t;
  if(guideRow!==null)closest=tiers.find(t=>t.row===guideRow);
  const marks=$('#generation').children;
+ const viewportH=sky.clientHeight;
  const coord=t=>Math.round(ty+z*(t.top+t.y)/2);
  const guides=$('#guides');
  let ribbon='';
@@ -1614,10 +1632,11 @@ function scalePaint(){
   const top=Math.round(ty+z*t.top),height=Math.max(2,Math.round(ty+z*t.y)-top);
   el.hidden=!active&&(y-last<27||closest&&Math.abs(y-coord(closest))<27);
   if(!el.hidden)last=y;
-  el.className=active?'lit':t.g===0?'base':'';
+  const cls=active?'lit':t.g===0?'base':'';
+  if(el.className!==cls)el.className=cls;
   el.style.height=height+'px';
   el.style.transform='translateY('+top+'px)';
-  if(el.firstElementChild)el.firstElementChild.style.top=Math.min(Math.max(height/2,15-top),Math.max(12,Math.min(height-12,sky.clientHeight-top-15)))+'px';
+  if(el.firstElementChild)el.firstElementChild.style.top=Math.min(Math.max(height/2,15-top),Math.max(12,Math.min(height-12,viewportH-top-15)))+'px';
   if((person||guideRow!==null)&&active)ribbon='<i style="top:'+top+'px;height:'+height+'px"></i>';
  }
  if(guides.innerHTML!==ribbon)guides.innerHTML=ribbon;
@@ -1639,26 +1658,39 @@ $('#generation').addEventListener('pointerout',e=>{
 $('#generation').addEventListener('pointerleave',()=>selectTier(null));
 sky.addEventListener('pointermove',e=>{
  if(e.pointerType==='touch'||moving||motion||guideRow!==null)return;
- if(!guidePerson){guideY=e.clientY-sky.getBoundingClientRect().top;scalePaint()}
+ if(!guidePerson){
+  guideY=e.clientY-sky.getBoundingClientRect().top;
+  if(!guideFrame)guideFrame=requestAnimationFrame(()=>{guideFrame=0;scalePaint()});
+ }
 });
 sky.addEventListener('pointerleave',()=>{guideY=guidePerson=null;scalePaint()});
+let lastOverview=null,lastPercent='',dragFrame=0;
+function queuePaint(){
+ if(!dragFrame)dragFrame=requestAnimationFrame(()=>{dragFrame=0;paint()});
+}
 function paint(){
+ const w=sky.clientWidth,h=sky.clientHeight;
  scalePaint();
  refreshLabels();
  sky.classList.toggle('compact',z<.79);
  sky.classList.toggle('tiny',z<.53);
 
- const overview=z<.83&&z*(bb.x2-bb.x1)<=sky.clientWidth+1&&z*(bb.y2-bb.y1)<=sky.clientHeight+1;
+ const overview=z<.83&&z*(bb.x2-bb.x1)<=w+1&&z*(bb.y2-bb.y1)<=h+1;
+ if(overview!==lastOverview){
+ lastOverview=overview;
  sky.classList.toggle('overview',overview);
  const fitBtn=$('[data-go="fit"]');
  $('#fitLabel').textContent=overview?'Крупнее':'Обзор';
  fitBtn.title=overview?'Вернуться к крупным карточкам':'Показать дерево целиком';
  fitBtn.setAttribute('aria-label',fitBtn.title);fitBtn.setAttribute('aria-pressed',String(overview));
- surface.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';$('#scale').textContent=Math.round(100*z)+'%'
+ }
+ surface.style.transform='translate3d('+tx+'px,'+ty+'px,0) scale('+z+')';
+ const percent=Math.round(100*z)+'%';
+ if(percent!==lastPercent){lastPercent=percent;$('#scale').textContent=percent}
 }
 const clamp=v=>Math.min(2.5,Math.max(Math.min(.09,(sky.clientWidth-10)/(bb.x2-bb.x1)),v));
-function zoom(v,x=sky.clientWidth/2,y=sky.clientHeight/2){
- let nz=clamp(v);tx=x-(x-tx)*nz/z;ty=y-(y-ty)*nz/z;z=nz;paint()
+function zoom(v,x=sky.clientWidth/2,y=sky.clientHeight/2,defer=false){
+ let nz=clamp(v);tx=x-(x-tx)*nz/z;ty=y-(y-ty)*nz/z;z=nz;if(defer)queuePaint();else paint()
 }
 function fit(open=false){
  stopZoom();
@@ -1721,8 +1753,7 @@ function center(id,level=1){
 const reduceZoom=window.matchMedia('(prefers-reduced-motion: reduce)');
 let motion=null;
 function stopZoom(){
- if(motion)cancelAnimationFrame(motion.frame);
- motion=null
+ if(motion){cancelAnimationFrame(motion.frame);motion=null;lastDetailScale=0;refreshLabels()}
 }
 function stepZoom(time){
  const q=motion;if(!q)return;
@@ -1731,10 +1762,10 @@ function stepZoom(time){
  const diff=Math.log(q.target/z);
  const done=Math.abs(diff)<.0008||time-q.started>340;
  const next=done?q.target:z*Math.exp(diff*(1-Math.exp(-dt/59)));
- const to=readableLevel(q.target);
- q.level=done?to:blend(q.level,to,1-Math.exp(-dt/81));
+ const to=readableLevel(next);
+ q.level=done||next<.345?to:blend(q.level,to,1-Math.exp(-dt/58));
  zoom(next,q.x,q.y);
- if(done)motion=null;
+ if(done){motion=null;lastDetailScale=0;refreshLabels()}
  else q.frame=requestAnimationFrame(stepZoom)
 }
 function smoothZoom(value,x=sky.clientWidth/2,y=sky.clientHeight/2){
@@ -1774,7 +1805,7 @@ sky.onpointermove=e=>{
  if(!pointers.has(e.pointerId))return;let a=sample(),o=pointers.get(e.pointerId),v={x:e.clientX,y:e.clientY-sky.getBoundingClientRect().top};
  if(!moving&&Math.hypot(v.x-o.x,v.y-o.y)<4)return;
  if(!moving)peek(null);moving=true;sky.classList.add('grab');sky.setPointerCapture(e.pointerId);
- pointers.set(e.pointerId,v);let b=sample();tx+=b.x-a.x;ty+=b.y-a.y;if(a.d&&b.d)zoom(z*b.d/a.d,b.x,b.y);else paint()
+ pointers.set(e.pointerId,v);let b=sample();tx+=b.x-a.x;ty+=b.y-a.y;if(a.d&&b.d)zoom(z*b.d/a.d,b.x,b.y,true);else queuePaint()
 };
 function end(e){pointers.delete(e.pointerId);if(!pointers.size){sky.classList.remove('grab');if(moving)disarm=Date.now()+240;moving=false}}
 sky.onpointerup=end;sky.onpointercancel=end;
