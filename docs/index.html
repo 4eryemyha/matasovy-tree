@@ -319,14 +319,16 @@ main:has(#lineage:not([hidden])) .hypothesisCount{display:none}
 #sky.names-only.family-view .query,#sky.names-only.family-view .bond{display:block}
 
 #generation,#guides{position:absolute;inset:0 auto 0 0;pointer-events:none;overflow:hidden}
-#generation{width:38px;z-index:3;background:var(--bar);border-right:1px solid var(--hair);box-shadow:4px 0 14px #203d3409}
-#generation span{position:absolute;top:0;left:3px;width:31px;text-align:center;border-radius:8px;font:600 12px/24px var(--sans);font-variant-numeric:tabular-nums;color:#557367;transition:background .16s,color .16s}
-#generation span.lit{background:var(--brand);color:white}
-#guides{left:38px;right:0}
-#guides i{position:absolute;height:1px;left:0;background:linear-gradient(90deg,#306449aa,#5d967580);box-shadow:0 0 6px #65ae8055;animation:drawGuide .2s ease-out}
+#generation{width:44px;z-index:3;background:linear-gradient(90deg,#f6f5ee 68%,#f2f2eaf5);border-right:1px solid #d5dfd4;box-shadow:3px 0 10px #273c3007;mask-image:linear-gradient(transparent,#000 20px,#000 calc(100% - 20px),transparent)}
+#generation span{position:absolute;top:0;left:5px;width:34px;background:#e6ece3;border:1px solid #d5e0d5;border-radius:10px;font:600 12px/24px var(--sans);font-variant-numeric:tabular-nums;color:#436558;transition:background .16s,color .16s,box-shadow .16s}
+#generation span b{position:absolute;left:0;width:100%;text-align:center;transform:translateY(-50%)}
+#generation span.base{color:var(--brand);background:#d4e4d7}
+#generation span.lit{background:var(--brand);color:white;box-shadow:0 2px 6px #367c551a;border-color:var(--brand)}
+#guides{left:44px;right:0}
+#guides i{position:absolute;inset:auto 0 auto 0;background:linear-gradient(90deg,#29754c22,#51966412 55%,#528e640c);border-block:1px solid #387a4c44;animation:drawGuide .18s ease-out}
 @keyframes drawGuide{from{opacity:0;scale:.85 1;transform-origin:left}}
 @media(prefers-reduced-motion:reduce){#guides i{animation:none}}
-@media(max-width:600px){#generation{width:29px}#generation span{width:24px;font-size:10px}#guides{left:29px}#branchOpen{font-size:12px}}
+@media(max-width:600px){#generation{width:31px}#generation span{left:3px;width:25px;font-size:10px}#guides{left:31px}#branchOpen{font-size:12px}}
 </style>
 </head>
 <body>
@@ -539,27 +541,29 @@ function ancestorGrid(){
   }
   if(next.length)levels.push(next);
  }
- // Expand only occupied forks. Keep the two halves independent once
- // the pedigree becomes sparse, retaining the two slots in each fork.
+ // Build from the oldest households down. Empty partner slots have
+ // the same width as a known parent, even on a one-sided line.
  positions.clear();gaps.clear();edges=[];
  positions.set(root,{x:0,row:0});
- for(const [d,level] of levels.entries()){
-  gaps.set(-d,Math.max(158,level.length*24+40));
-  const forks=level.filter(id=>slots.has(id));
-  const groups=d?[forks.filter(id=>pos(id).x<0),forks.filter(id=>pos(id).x>0)]:[forks];
-  for(const [side,list] of groups.entries()){
-   const unit=pitch;
-   let inner=0;
-   for(const id of side?list:list.slice().reverse()){
-    const pair=slots.get(id);
-    const center=d?(side?1:-1)*Math.max(inner+unit+pitch*.09,Math.abs(pos(id).x)):0;
-    inner=Math.abs(center)+unit;
-    for(const [index,parent] of pair.entries())if(parent&&!positions.has(parent))
-     positions.set(parent,{x:center+(index-.5)*unit,row:-d-1});
-    edges.push({p:pair.filter(Boolean),c:[id],row:0-d,coParentsOnly:fam(id).coParentsOnly,divorced:fam(id).divorced});
-   }
-  }
+ for(const [d,level] of levels.entries())gaps.set(-d,Math.max(158,level.length*24+40));
+ function branch(id,depth){
+  const pair=slots.get(id);
+  if(!pair)return null;
+  const [left,right]=pair.map(p=>p&&branch(p,depth+1));
+  const arm=left&&right?Math.max(1.16,left.hi+.66,.66-right.lo):.5;
+  return {id,pair,depth,left,right,arm,
+   lo:Math.min(-.5,left?left.lo-arm:0,right?right.lo+arm:0),
+   hi:Math.max(.5,left?left.hi-arm:0,right?right.hi+arm:0)};
  }
+ function place(tree,cx){
+  if(!tree)return;
+  const {id,pair,depth,left,right,arm}=tree;
+  for(const [i,p] of pair.entries())if(p&&!positions.has(p))
+   positions.set(p,{x:(cx+i-.5)*pitch,row:-depth-1});
+  edges.push({p:pair.filter(Boolean),c:[id],row:0-depth,coParentsOnly:fam(id).coParentsOnly,divorced:fam(id).divorced});
+  place(left,cx-arm);place(right,cx+arm);
+ }
+ place(branch(root,0),0);
  updateCounts(levels.length);
 }
 // The stepfather's forebears have their own view. Keep the underlying relationships intact.
@@ -806,7 +810,6 @@ function layout(){
    if(a.row===-2&&b.direct&&!a.direct&&of.get(parents(a.members[0])[0])?.rank>of.get(parents(b.members[0])[0])?.rank)eq(a,b,d,false);
    if(a.members.some(i=>fam(i)?.children.length>=7)&&siblings)eq(a,b,d+cardW*.22,true);
 
-
   }
  }
  for(const r of rows.keys()){
@@ -824,35 +827,60 @@ function layout(){
  }
  if(all&&vis.has(db.start)){
   run(-(brothers.length/2),[...brothers.slice(0,split),home,...brothers.slice(split)].map(i=>Number(i.slice(1))));run(-.5,[4,5]);
-  run(-5.65,[6,7,21]);
-  run(-15,[79,78,83,82,8,13]);run(-11.5,[84,85,86,87,88,89]);
-  run(-7.65,[19,18,9,15,22,23,24,25]);
-  run(-7.15,[20]);run(-14.25,[80,81]);
-  run(-16.35,[90,14]);run(-17.85,[92,91,95,94]);
-  run(-16.35,[93,97,96]);
-  run(-13,[27,76]);run(-9.5,[28,77]);run(-6.35,[16,17]);
-  run(-2.65,[26]);run(-2.65,[29]);
-  run(-13,[98,99]);run(-9.5,[100,101]);
+  // Each fork owns a horizontal span. Grow outward from the central couple.
+  const strip=(start,group,gap=1.28)=>{
+   run(start,group);
+   return start+group.length-1+gap;
+  };
+  const west=(end,group,gap=1.28)=>{run(end-group.length+1,group);return end-group.length+1-gap};
+  const chek=west(-.65,[22,23,24,25]);
+  const guestEnd=west(west(chek,[9,15]),[19,18]);
+  const mat=west(guestEnd,[84,85,86,87,88,89]);
+  const at=n=>chart.get('I'+n)/pitch;
+  const middle=(a,b)=>(at(a)+at(b))/2;
+  west(mat,[8,13]);west(mat-2.25,[79,78,83,82]);
+  chart.set('I20',mid([chart.get('I19'),chart.get('I18')]));run(at(79),[80,81]);
+  run(at(8)-1,[90,14]);run(at(90)-1.5,[92,91,95,94]);
+  run(at(90),[93,97,96]);
+  for(const [left,right,pair,older] of [[78,8,[27,76],[98,99]],[13,89,[28,77],[100,101]],[18,9,[16,17],[]]]){
+   const start=middle(left,right)-.5;
+   run(start,pair);run(start,older);
+  }
+  run(middle(15,25),[26]);run(at(26),[29]);
+  run(middle(13,9)-.5,[6,7,21]);
   run(.65,[31,32]);run(.65,[69,61]);
-  run(2.2,[70,39]);run(3.7,[34,35]);run(2.2,[38]);run(4.2,[40]);
-  run(3.2,[36]);run(2.16,[41,42]);
-  // Keep the Alimov parents above their three children.
-  run(2.2,[30,10,33,11,12]);
+  // Natalya over Nadezhda. The Fomichev children stay on their parents' columns.
+  run(2.2,[30,10]);
+  const peter=strip(at(10),[38],1.38);
+  const vasily=strip(peter,[70,39],1.32);
+  const ivan=strip(vasily,[40],1.35);
+  strip(ivan,[34,35]);
+  run(middle(38,34),[36]);
+  run(peter,[41,42]);
+  run(at(10)+1.08,[33,11,12]);
   const edge=chart.get('I35')/pitch;
   const east=(x,list,stride)=>run(edge+x,list,stride);
   // Each run is a household. Keep spouses close and leave a wider gap between sibling groups.
   east(5.55,[104,67]);
   east(6.05,[171,108,107]);
-  east(10.2,[112,113,129,111,172,127,128]);
-  east(11.95,[154,114,156,115,151,150,173]);
-  east(12.45,[155]);east(14,[157,158]);east(16.4,[152,153]);
-  east(.5,[141,105,106]);east(6.7,[102,117]);east(8.72,[103]);east(9.8,[63,64]);
+  east(12.45,[112,113,129,111,172,127,128]);
+  east(13.45,[154,114,156,115,151,150,173]);
+  east(13.95,[155]);east(15.5,[157,158]);east(17.9,[152,153]);
+  east(.5,[141,105,106]);east(6.7,[102,117]);east(8.72,[103]);east(10.92,[63,64]);
   east(0,[142,143,144,146,145]);east(2.85,[148,149,147]);
   east(5.36,[140,139]);east(7.52,[138,137,118]);
-  east(10.92,[136,65,66,135,37,62]);
+  // The Babkin–Starikov marriage is the cut between both full pedigrees,
+  // including the raised grandchildren of Matvey and all lateral households.
+  const westLimit=Math.max(...chart.values())/pitch;
+  const husband=westLimit+.72;
+  const michael=at(63);
+  run(michael,[136]);
+  const step=(husband-michael)/4;
+  run(michael+step,[65,66,135],step);
+  run(husband,[37,62]);
   // The descendants of Matvey use a separate upper tier.
   const maternal=chart.get('I62')/pitch;
-  const right=(x,list)=>run(maternal+3.45+x,list);
+  const right=(x,list)=>run(maternal+.24+x,list);
   right(.55,[163,164]);right(2.9,[68,159]);right(3.4,[160,174]);
   right(.4,[162,161]);right(3.9,[170]);
   right(.1,[169,165,166]);right(.6,[167]);right(.6,[168]);
@@ -1011,7 +1039,7 @@ function collectBranches(){
 function compactLabel(p){
  const first=p.noGiven?'Имя не установлено':p.given.split(' ')[0]||p.label||'Имя неизвестно';
  const label=first.split(' ').map(s=>s.length).reduce((a,b)=>Math.max(a,b),0);
- const size=Math.min(52,cardW*1.36/label);
+ const size=Math.min(58,cardW*1.24/label);
  return '<span class="short-name" aria-hidden="true" style="font-size:'+size+'px">'+esc(first)+'</span>'
 }
 function branchLabel(id){
@@ -1083,7 +1111,7 @@ const rest=[0,0,1];
 function readableLevel(scale){
  if(scale>=.76)return .81;
  if(scale>=.345)return Math.max(.47,Math.min(.635,scale));
- if(scale>=.115)return .385;
+ if(scale>=.255)return .385;
  return .29
 }
 function refreshLabels(){
@@ -1093,9 +1121,9 @@ function refreshLabels(){
  ink.setProperty('--halo-width',(Math.min(7,3.2+z*4)/z).toFixed(2)+'px');
  ink.setProperty('--trace-width',(Math.min(4.5,2.4+z*2.6)/z).toFixed(2)+'px');
  ink.setProperty('--stripe',Math.min(16,Math.max(4,3.8/z)).toFixed(2)+'px');
- sky.classList.toggle('initials',z<.09);
- sky.classList.toggle('family-view',z<.115);
- sky.classList.toggle('names-only',z>=.09&&z<.115);
+ sky.classList.toggle('initials',z<.185);
+ sky.classList.toggle('family-view',z<.255);
+ sky.classList.toggle('names-only',z>=.185&&z<.255);
  if(level===lastDetailScale)return;
  lastDetailScale=level;
  const detail=ramp(.769,.81,level),photo=ramp(.426,.47,level);
@@ -1143,20 +1171,18 @@ function measureRows(){
  const raise=(amount,group)=>group.forEach(n=>lift.set('I'+n,amount));
  const tier=h+110;
  if(pos(db.start)?.curated)for(const [r,y] of ys){
-  if(r<=-4)ys.set(r,y-tier*2);
+  if(r<=-3)ys.set(r,y-tier-60);
+  if(r<=-4)ys.set(r,ys.get(r)-tier*.35);
   if(r<=-5)ys.set(r,ys.get(r)-tier);
  }
- const rowsUp=(a,b)=>ys.get(a)-ys.get(b);
+
  if(pos(db.start)?.curated){
-  const step=h+150;
-
-
 
   raise(tier,[155,157,158,152,153]);
-  raise(2*tier,[38,40]);
-  raise(tier,[84,85,86,87,88,89,148,149,147,70,39]);
-  raise((h+rowGap(-2))*.50,[20]);
-  raise((h+rowGap(-2))*.50,[41,42]);
+
+  raise(tier,[148,149,147]);
+  raise(tier+42,[20]);
+  raise(tier+42,[41,42]);
  }
  for(const [id,pt] of positions){
   pt.h=h;pt.lift=pt.curated?(lift.get(id)||0):0;
@@ -1185,18 +1211,18 @@ function planWires(){
   let rail=(high+low)/2;
   if(pos(f.p[0])?.curated){
    if(f.p.includes('I28'))rail=floor+76;
-   if(f.p.includes('I70'))rail=low-45;
+   if(f.p.includes('I70'))rail=low-78;
    if(f.p.includes('I36'))rail=floor+72;
    if(f.p.includes('I37'))rail=low-52;
    if(f.p.includes('I31'))rail=low-36;
-   if(f.p.includes('I9'))rail=low-112;
+   if(f.p.includes('I9'))rail=low-48;
    if(f.p.includes('I107'))rail=floor+56;
    if(['I8','I27','I16'].includes(f.p[0]))rail=low-44;
    if(f.p.includes('I111'))rail=floor+65;
-   if(f.p.includes('I63'))rail=low-70;
+   if(f.p.includes('I63'))rail=low-64;
    if(f.p.includes('I67'))rail=f.p.length===1?low-65:floor+55;
    if(f.p.length===1&&mates(f.p[0]).length)rail-=46;
-   if(f.p.includes('I34')||f.p.includes('I43'))rail=low-48;
+   if(f.p.includes('I34')||f.p.includes('I43'))rail=low-64;
   }
   return {...f,x,y,left,right,k,rail,from:f.p.length===2?y+11:floor,to:low}
  });
@@ -1447,7 +1473,7 @@ const scenes={
  archip:['I107','I108','I109','I110','I111','I112','I113','I127','I128','I172'],
  babkin:['I107','I108','I171','I67','I104','I105','I106','I103'],
  children:['I37','I62',...children('I37'),...children('I37').flatMap(children)],
- alimov:['I10','I33','I11','I34','I35','I43','I54','I55'],
+ alimov:['I30','I10','I33','I11','I34','I35','I36','I38','I39','I40','I41','I42','I70'],
  filat:['I67','I104',...children('I67')]
 };
 function visitScene(key){
@@ -1457,7 +1483,7 @@ function visitScene(key){
  let points=scenes[key].map(pos).filter(Boolean);
  const width=pts=>Math.max(...pts.map(q=>q.x))-Math.min(...pts.map(q=>q.x))+cardW+80;
  // At phone widths start on the two people named by the shortcut.
- if(w<980&&(w-84)/width(points)<.345){
+ if(w<(key==='alimov'?600:980)&&(w-84)/width(points)<.345){
   const pair={zem:['I176','I177'],ivans:['I116','I122','I109'],archip:['I107','I109','I111'],babkin:['I107','I67'],children:['I37','I62'],alimov:['I10','I33','I11'],filat:['I67','I104']};
   points=pair[key].map(pos);
  }
@@ -1522,33 +1548,40 @@ function draw(){
 let tiers=[],guidePerson=null,guideY=null;
 function prepareScale(){
  const levels=new Map();
- for(const p of positions.values())levels.set(p.y,p.row);
+ for(const p of positions.values()){
+  if(!levels.has(p.row))levels.set(p.row,[]);
+  levels.get(p.row).push(p.y);
+ }
  const base=pos(root).row;
- tiers=[...levels].sort((a,b)=>a[0]-b[0]).map(([y,row])=>({y,g:base-row}));
+ tiers=[...levels].sort(([a],[b])=>a-b).map(([row,ys])=>({row,g:base-row,y:Math.max(...ys),top:Math.min(...ys)}));
+ const pad=pos(root).h/2+34;
+ for(const t of tiers){t.top-=pad;t.y+=pad}
  guidePerson=null;guideY=null;
- $('#generation').innerHTML=tiers.map(({g})=>'<span>'+ (g>0?'+'+g:g<0?'−'+(-g):'0')+'</span>').join('');
+ $('#generation').innerHTML=tiers.map(({g})=>'<span><b>'+(g>0?'+'+g:g<0?'−'+(-g):'0')+'</b></span>').join('');
 }
 function scalePaint(){
  const person=pos(guidePerson);
  const near=person?.y??(guideY==null?null:(guideY-ty)/z);
  let closest=null,last=-50;
- if(near!=null)for(const t of tiers)if(closest===null||Math.abs(t.y-near)<Math.abs(closest.y-near))closest=t;
+ const dist=t=>Math.max(0,t.top-near,near-t.y);
+ if(near!=null)for(const t of tiers)if(closest===null||dist(t)<dist(closest))closest=t;
  const marks=$('#generation').children;
- for(let i=0;i<tiers.length;i++){
-  const t=tiers[i],el=marks[i];if(!el)continue;
-  const y=ty+t.y*z;
-  const active=t===closest;
-  el.hidden=!active&&(y-last<27||closest&&Math.abs(t.y-closest.y)*z<27);
-  if(!el.hidden)last=y;
-  el.className=active?'lit':'';
-  el.style.transform='translateY('+Math.round(y-12)+'px)';
- }
+ const coord=t=>Math.round(ty+z*(t.top+t.y)/2);
  const guides=$('#guides');
- if(!person){if(guides.innerHTML)guides.innerHTML='';return}
- const family=[guidePerson,...parents(guidePerson),...children(guidePerson)].map(pos).filter(Boolean);
- const lines=new Map();
- for(const q of family)lines.set(q.y,Math.max(lines.get(q.y)||0,tx+z*(q.x-cardW/2)));
- guides.innerHTML=[...lines].map(([y,w])=>'<i style="top:'+(ty+z*y)+'px;width:'+Math.max(0,w-38)+'px"></i>').join('');
+ let ribbon='';
+ for(const [i,t] of tiers.entries()){
+  const el=marks[i];if(!el)continue;
+  const y=coord(t),active=t===closest;
+  const top=Math.round(ty+z*t.top),height=Math.max(2,Math.round(ty+z*t.y)-top);
+  el.hidden=!active&&(y-last<27||closest&&Math.abs(y-coord(closest))<27);
+  if(!el.hidden)last=y;
+  el.className=active?'lit':t.g===0?'base':'';
+  el.style.height=height+'px';
+  el.style.transform='translateY('+top+'px)';
+  if(el.firstElementChild)el.firstElementChild.style.top=Math.min(Math.max(height/2,15-top),Math.max(12,Math.min(height-12,sky.clientHeight-top-15)))+'px';
+  if(person&&active)ribbon='<i style="top:'+top+'px;height:'+height+'px"></i>';
+ }
+ if(guides.innerHTML!==ribbon)guides.innerHTML=ribbon;
 }
 sky.addEventListener('pointermove',e=>{
  if(e.pointerType==='touch'||moving||motion)return;
@@ -1789,7 +1822,6 @@ document.addEventListener('click',e=>{
  if(t.hop)profile(t.hop);
  if(t.family){dismiss();if(!kin.related.has(t.family)){visitBranch(t.family);return}rememberView();mode='all';draw();fit(true);center(t.family,Math.max(z,.9));peek(t.family)}
  if(t.trace){dismiss();trace(t.trace)}
-
 
  if(t.locate){
   dismiss();rememberView();resetTrail();

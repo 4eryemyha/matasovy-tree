@@ -120,6 +120,10 @@ for(const w of [320,390,600,768,1920]){
   }
   const rails=links.filter(a=>a.c.length);
   if(m==='line'){
+   for(const pair of rails.filter(a=>a.p.length===2)){
+    const [l,r]=pair.p.map(id=>rails.find(b=>b.c.includes(id)));
+    if(l?.p.length===2&&r?.p.length===2)assert(Math.abs(pair.x-(l.x+r.x)/2)<.01,'Баланс '+pair.p);
+   }
    const spans=new Map();
    for(const a of rails){
     const child=pos(a.c[0]);
@@ -133,11 +137,24 @@ for(const w of [320,390,600,768,1920]){
    }
   }
   if(m==='all'){
-   for(const id of ['I8','I27','I28','I34','I36','I90']){
+   for(const id of ['I27','I28','I36','I90']){
     const rail=rails.find(a=>a.p.includes(id));
     assert(Math.abs(rail.x-mid(rail.c.map(i=>pos(i).x)))<=.51,'Центр скобки '+id+' / '+w);
    }
    assert.equal(positions.size,158);
+   for(const [id,p] of positions)if(p.row<pos('I62').row){
+    if(by(id).surname.startsWith('Бабкин'))assert(p.x+cardW/2<pos('I62').x-cardW/2,'Над Прасковьей '+id);
+    if(by(id).surname.startsWith('Стариков'))assert(p.x-cardW/2>pos('I37').x+cardW/2);
+   }
+   for(const [a,b] of [[10,38],[70,41],[39,42],[63,136]])assert.equal(pos('I'+a).x,pos('I'+b).x);
+   for(const [a,b] of [[8,13],[13,84],[89,19],[32,38],[38,70],[39,40],[40,34],[35,43]])
+    assert(pos('I'+b).x-pos('I'+a).x>=cardW+32);
+   assert(Math.abs(pos('I6').x+pos('I7').x-pos('I13').x-pos('I9').x)<.01);
+   for(const a of rails)for(const b of rails)if(a!==b){
+    for(const [x,y] of [[a.x,a.from],...a.c.map(i=>[tapX(a,i),pos(i).y-pos(i).h/2])]){
+     if(x>=b.left-5&&x<=b.right+5)assert(b.rail<Math.min(y,a.rail)||b.rail>Math.max(y,a.rail),'Пересечение '+a.p+' / '+b.p);
+    }
+   }
    for(const q of archOnly)assert(!pos(q));
    assert(!pos('I133'));
    assert.equal(pos('I67').x,mid([pos('I171').x,pos('I108').x]));
@@ -153,7 +170,7 @@ for(const w of [320,390,600,768,1920]){
    for(const p of db.people.filter(p=>/^Бабкин/.test(p.surname)&&p.id!=='I35'&&positions.has(p.id)))
     assert(pos(p.id).x>=pos('I35').x,'Слева от Зинаиды '+p.id);
    assert(pos('I31').x<cardW&&pos('I25').x>-cardW);
-   assert(pos('I39').y<pos('I34').y&&pos('I41').y<pos('I10').y);
+   assert(pos('I39').y===pos('I34').y&&pos('I41').y<pos('I10').y);
    assert(pos('I20').x===mid([pos('I19').x,pos('I18').x]));
    for(const a of rails)for(const child of a.c)for(const [id,p] of positions){
     if(id===child)continue;
@@ -177,7 +194,7 @@ for(const w of [320,390,600,768,1920]){
    const cousin=pos('I118'),ath=pos('I65'),ivan=pos('I37');
    assert.equal(cousin.y,ath.y);
    assert.equal(cousin.y,ivan.y);
-   assert(ath.x-cousin.x>=cardW+32 && ath.x-cousin.x<3*(cardW+42) && pos("I136").x-cousin.x>cardW+90);
+   assert(ath.x-cousin.x>=cardW+32 && ath.x-pos('I136').x<2.5*(cardW+42) && pos("I136").x-cousin.x>cardW+90);
    assert(ath.x<ivan.x);
    for(const id of ['I102','I117','I63','I64'])assert(pos(id).y<cousin.y);
    assert(pos('I36').x<pos('I34').x&&pos('I37').x>pos('I35').x);

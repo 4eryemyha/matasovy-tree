@@ -314,11 +314,13 @@ main:has(#lineage:not([hidden])) .hypothesisCount{display:none}
 #sky.names-only.family-view .query,#sky.names-only.family-view .bond{display:block}
 
 #generation,#guides{position:absolute;inset:0 auto 0 0;pointer-events:none;overflow:hidden}
-#generation{width:38px;z-index:3;background:var(--bar);border-right:1px solid var(--hair);box-shadow:4px 0 14px #203d3409}
-#generation span{position:absolute;top:0;left:3px;width:31px;text-align:center;border-radius:8px;font:600 12px/24px var(--sans);font-variant-numeric:tabular-nums;color:#557367;transition:background .16s,color .16s}
-#generation span.lit{background:var(--brand);color:white}
-#guides{left:38px;right:0}
-#guides i{position:absolute;height:1px;left:0;background:linear-gradient(90deg,#306449aa,#5d967580);box-shadow:0 0 6px #65ae8055;animation:drawGuide .2s ease-out}
+#generation{width:44px;z-index:3;background:linear-gradient(90deg,#f6f5ee 68%,#f2f2eaf5);border-right:1px solid #d5dfd4;box-shadow:3px 0 10px #273c3007;mask-image:linear-gradient(transparent,#000 20px,#000 calc(100% - 20px),transparent)}
+#generation span{position:absolute;top:0;left:5px;width:34px;background:#e6ece3;border:1px solid #d5e0d5;border-radius:10px;font:600 12px/24px var(--sans);font-variant-numeric:tabular-nums;color:#436558;transition:background .16s,color .16s,box-shadow .16s}
+#generation span b{position:absolute;left:0;width:100%;text-align:center;transform:translateY(-50%)}
+#generation span.base{color:var(--brand);background:#d4e4d7}
+#generation span.lit{background:var(--brand);color:white;box-shadow:0 2px 6px #367c551a;border-color:var(--brand)}
+#guides{left:44px;right:0}
+#guides i{position:absolute;inset:auto 0 auto 0;background:linear-gradient(90deg,#29754c22,#51966412 55%,#528e640c);border-block:1px solid #387a4c44;animation:drawGuide .18s ease-out}
 @keyframes drawGuide{from{opacity:0;scale:.85 1;transform-origin:left}}
 @media(prefers-reduced-motion:reduce){#guides i{animation:none}}
-@media(max-width:600px){#generation{width:29px}#generation span{width:24px;font-size:10px}#guides{left:29px}#branchOpen{font-size:12px}}
+@media(max-width:600px){#generation{width:31px}#generation span{left:3px;width:25px;font-size:10px}#guides{left:31px}#branchOpen{font-size:12px}}
