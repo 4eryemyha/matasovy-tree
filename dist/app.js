@@ -62,9 +62,11 @@ const mid=a=>(Math.min(...a)+Math.max(...a))/2;
 let cardW=312;const cardH=146;
 let links=[],activeTrail=null,choosing=false;
 // Give broad sibling groups extra space above and below their shared rail.
-const gaps=new Map();
-const rowGap=row=>gaps.get(row)??(cardW<240?90:116);
-// Place a father on the left and a mother on the right, with a slot for each.
+const spacingY={base:80,turn:80,extra:80};
+// A second tier consumes one card and one ordinary gap. Only
+// generation boundaries get the extra gap, independent of family size.
+const ordinaryGap=()=>1.22*spacingY.base;
+const rowGap=()=>ordinaryGap()+.82*spacingY.extra;
 function ancestorGrid(){
  const pitch=cardW+42,levels=[[root]],slots=new Map();
  for(let depth=0;depth<levels.length;depth++){
@@ -84,9 +86,8 @@ function ancestorGrid(){
  }
  // Build from the oldest households down. Empty partner slots have
  // the same width as a known parent, even on a one-sided line.
- positions.clear();gaps.clear();edges=[];
+ positions.clear();edges=[];
  positions.set(root,{x:0,row:0});
- for(const [d,level] of levels.entries())gaps.set(-d,Math.max(158,level.length*24+40));
  function branch(id,depth){
   const pair=slots.get(id);
   if(!pair)return null;
@@ -118,9 +119,8 @@ const archRows=[
 ];
 const archIds=new Set(archRows.flatMap(([, ,ns])=>ns.map(n=>'I'+n)));
 function extraLayout(vis,grid=archRows){
- positions.clear();gaps.clear();
+ positions.clear();
  for(const [row,start,ns] of grid){
-  gaps.set(row,204);
   ns.forEach((n,i)=>positions.set('I'+n,{x:(start+i)*(cardW+54),row}));
  }
  edges=db.fams.filter(f=>f.parents.length&&f.parents.every(i=>vis.has(i))).map(f=>({p:f.parents,c:f.children.filter(i=>vis.has(i)),row:pos(f.parents[0]).row+1,coParentsOnly:f.coParentsOnly}));
@@ -143,7 +143,6 @@ function layout(){
  // The all-branches layout has the same coordinates from every entry point.
  if(all&&lastMap?.width===cardW&&lastMap.ids.has(root)){
   positions=new Map(lastMap.positions.map(([id,p])=>[id,{...p}]));
-  gaps.clear();for(const [r,h] of lastMap.gaps)gaps.set(r,h);
   edges=lastMap.edges;updateCounts(lastMap.gens);return;
  }
  const home=all?(vis.has(db.start)?db.start:[...vis].find(id=>by(id).branchHome)||root):root;
@@ -288,14 +287,6 @@ function layout(){
    separate(left,of.get(first),gap+mean(a.p.map(offset))-offset(first));
    separate(of.get(last),right,gap+offset(last)-mean(b.p.map(offset)))
   }
- }
- gaps.clear();
- for(const r of rows.keys()){
-  const breadth=y=>Math.max(0,...data.filter(f=>f.row===y).map(f=>f.c.length));
-  const wide=Math.max(breadth(r),breadth(r-1));
-  const special=all&&bridges.some(b=>of.has(b.fromId)&&of.has(b.toId)&&Math.max(of.get(b.fromId).row,of.get(b.toId).row)===r);
-  const gap=all?Math.max(special?264:0,146+Math.min(9,wide)*17+(wide>=7?50:0)):104;
-  gaps.set(r,Math.round(gap*(compact?.8:1)));
  }
  const x=id=>of.get(id).x+offset(id);
  // Solve the row clearances and the centring equations together. Each
@@ -452,7 +443,7 @@ function layout(){
  positions.clear();
  for(const id of vis)positions.set(id,{x:curated?chart.get(id):Math.round(x(id)*2)/2,row:of.get(id).row,curated});
  edges=data;
- if(all)lastMap={ids:vis,width:cardW,positions:[...positions].map(([id,p])=>[id,{...p}]),edges,gaps:new Map(gaps),gens:rows.size};
+ if(all)lastMap={ids:vis,width:cardW,positions:[...positions].map(([id,p])=>[id,{...p}]),edges,gens:rows.size};
  updateCounts(rows.size)
 }
 
@@ -703,29 +694,24 @@ function measureRows(){
  const tallest=Math.max(cardH,...[...cards,...test.children].map(el=>el.offsetHeight));
  const h=Math.ceil(tallest/2)*2;
  test.remove();
- const minRow=Math.min(...[...positions.values()].map(q=>q.row));
- const maxRow=Math.max(...[...positions.values()].map(q=>q.row));
- const ys=new Map([[0,0]]);
- for(let r=0;r>minRow;r--)ys.set(r-1,ys.get(r)-h-rowGap(r));
- for(let r=1;r<=maxRow;r++)ys.set(r,ys.get(r-1)+h+rowGap(r));
- // Stagger the short side families so they can descend in place.
- const lift=new Map();
- const raise=(amount,group)=>group.forEach(n=>lift.set('I'+n,amount));
- const tier=h+110;
- if(pos(db.start)?.curated)for(const [r,y] of ys){
-  if(r<=-3)ys.set(r,y-tier-60);
-  if(r<=-4)ys.set(r,ys.get(r)-tier*.35);
-  if(r<=-5)ys.set(r,ys.get(r)-tier);
- }
-
+ arrangeRows(h,cards);
+}
+function arrangeRows(h,cards){
+ const lift=new Map(),tier=h+ordinaryGap();
  if(pos(db.start)?.curated){
-
-  raise(tier,[155,157,158,152,153]);
-
-  raise(tier,[148,149,147]);
-  raise(tier+42,[20]);
-  raise(tier+42,[41,42]);
+  for(const n of [155,157,158,152,153,148,149,147,20,41,42])lift.set('I'+n,tier);
  }
+ const rows=[...new Set([...positions.values()].map(p=>p.row))].sort((a,b)=>a-b);
+ const expanded=new Set([...lift.keys()].map(id=>pos(id).row));
+ const ys=new Map();
+ let y=0;
+ for(const row of rows){
+  if(expanded.has(row))y+=tier;
+  ys.set(row,y);
+  y+=h+rowGap();
+ }
+ const origin=ys.get(0)??ys.get(pos(root).row);
+ for(const [row,y] of ys)ys.set(row,y-origin);
  for(const [id,pt] of positions){
   pt.h=h;pt.lift=pt.curated?(lift.get(id)||0):0;
   pt.y=ys.get(pt.row)-pt.lift;
@@ -749,22 +735,18 @@ function planWires(){
   const left=Math.min(x,...xs),right=Math.max(x,...xs);
   const low=f.c.length?Math.min(...f.c.map(i=>pos(i).y-pos(i).h/2)):y+stepY-cardH/2;
   const floor=f.p.length?y+pos(f.p[0]).h/2:low-rowGap(f.row);
-  const high=low-floor>rowGap(f.row)+1?low-rowGap(f.row)*.68:floor;
-  let rail=(high+low)/2;
+  const span=low-floor;
+  const inset=Math.min(ordinaryGap()-20,span/2,.61*spacingY.turn);
+  let rail=pos(f.p[0])?.curated?low-Math.min(span-28,Math.max(38,inset)):floor+span*(.5+(spacingY.turn-80)*.002);
   if(pos(f.p[0])?.curated){
-   if(f.p.includes('I28'))rail=floor+76;
-   if(f.p.includes('I70'))rail=low-78;
-   if(f.p.includes('I36'))rail=floor+72;
-   if(f.p.includes('I37'))rail=low-52;
-   if(f.p.includes('I31'))rail=low-36;
-   if(f.p.includes('I9'))rail=low-48;
-   if(f.p.includes('I107'))rail=floor+56;
-   if(['I8','I27','I16'].includes(f.p[0]))rail=low-44;
-   if(f.p.includes('I111'))rail=floor+65;
-   if(f.p.includes('I63'))rail=low-64;
-   if(f.p.includes('I67'))rail=f.p.length===1?low-65:floor+55;
-   if(f.p.length===1&&mates(f.p[0]).length)rail-=46;
-   if(f.p.includes('I34')||f.p.includes('I43'))rail=low-64;
+   // Long stems bend beside their own tier, outside neighbouring cards.
+   if(['I28','I36','I107','I111'].includes(f.p[0])||f.p.includes('I67')&&f.p.length===2)
+    rail=floor+Math.min(span/2,inset);
+   if(f.p.length===1&&mates(f.p[0]).length){
+    rail=Math.max(floor+22,rail-46);
+    if(f.p.includes('I67'))rail=Math.max(floor+span/2+21,rail);
+   }
+   if(f.p.includes('I63')&&f.p.length===2)rail=Math.max(rail,low-ordinaryGap()+17);
   }
   return {...f,x,y,left,right,k,rail,from:f.p.length===2?y+11:floor,to:low}
  });
@@ -1338,6 +1320,34 @@ function profile(id,follow=false,back=false){
  if(p.source)html+='<h3>Источники</h3><p class="minor">'+esc(p.source)+'</p>';
  dialog('Карточка',html,previous);D.dataset.card=id
 }
+let heightFrame=0;
+function adjustHeight(){
+ heightFrame=0;
+ stopZoom();
+ const center=sky.clientHeight/2;
+ const anchor=[...positions.values()].reduce((a,b)=>Math.abs(ty+a.y*z-center)<=Math.abs(ty+b.y*z-center)?a:b);
+ const before=anchor.y;
+ arrangeRows(anchor.h,$$('#nodes .node'));
+ ty+=(before-anchor.y)*z;
+ prepareScale();wires();
+ if(activeTrail){
+  const steps=routeTo(activeTrail);
+  light(new Set([root,...steps.map(s=>s.to)]),new Set(),steps);
+ }
+ paint();
+}
+function updateHeight(key,value){
+ spacingY[key]=Number(value);
+ $('#height-'+key).value=value;
+ $('#value-'+key).textContent=value+'%';
+ if(!heightFrame)heightFrame=requestAnimationFrame(adjustHeight);
+}
+for(const key of Object.keys(spacingY)){
+ $('#height-'+key).addEventListener('input',e=>updateHeight(key,e.target.value));
+}
+for(const n of [80,100])$('#preset-'+n).addEventListener('click',()=>{
+ for(const key of Object.keys(spacingY))updateHeight(key,n);
+});
 const actions={
  stats:()=>showBreakdown('all'),
  path:togglePath,
@@ -1377,7 +1387,7 @@ document.addEventListener('click',e=>{
  if(t.peers){let arr=siblings(t.peers);dialog('Братья и сёстры','<p class="minor">'+esc(nick(by(t.peers)))+'</p>'+arr.map(id=>row(by(id))).join('')+'<div class="bline"><button class="primary" data-family="'+t.peers+'">Раскрыть ветвь</button></div>',t.peers)}
 });
 document.addEventListener('keydown',e=>{
- if(D.open)return;
+ if(D.open||e.target.closest?.('#heightPanel'))return;
  if(e.key==='Escape'&&(activeTrail||choosing)){resetTrail();fit(true);return}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();people();return}
  if(e.ctrlKey||e.altKey||e.metaKey)return;

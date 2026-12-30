@@ -177,7 +177,9 @@ for(const w of [320,390,600,768,1920]){
     if(p.y+p.h/2>a.rail&&p.y-p.h/2<pos(child).y-pos(child).h/2)
      assert(Math.abs(tapX(a,child)-p.x)>cardW/2,'Линия к '+child+' через '+id);
    }
-   assert(rowGap(pos('I54').row)>rowGap(0)+90);
+   for(let i=1;i<tiers.length;i++)
+    assert(Math.abs(tiers[i].top-tiers[i-1].y+68-rowGap())<.01,'Отступ поколения '+i);
+   assert.equal(new Set(tiers.map(t=>t.g)).size,tiers.length);
    assert(pos('I33').x-pos('I10').x<pos('I55').x-pos('I54').x);
    assert(pos('I11').x-pos('I10').x<=2*(cardW+85));
    assert(routeTo('I107').some(s=>relation(s)==='Отчим'));

@@ -36,6 +36,7 @@
 <div class="mode tools">
 <button data-mode="line">Предки <b id="lineCount"></b></button><button data-mode="all">Все ветви <b id="allCount"></b></button></div>
 <div class="tools zoom">
+<button id="heightToggle" popovertarget="heightPanel" aria-label="Вертикальные расстояния" title="Высота и отступы"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3H20M4 21H20M12 6V18M8 10L12 6L16 10M8 14L12 18L16 14"/></svg><b>Высота</b></button>
 <button data-go="minus" aria-label="Уменьшить"><i data-i="minus"></i></button>
 <button id="scale" data-go="one" aria-label="Масштаб 100 процентов">100%</button>
 <button data-go="plus" aria-label="Увеличить"><i data-i="plus"></i></button>
@@ -43,6 +44,7 @@
 <button data-go="focus" title="К главному человеку" aria-label="К главному человеку"><i data-i="target"></i></button></div>
 </div>
 </main>
+<section id="heightPanel" popover aria-label="Вертикальные расстояния"><header>Высота дерева<button popovertarget="heightPanel" popovertargetaction="hide" aria-label="Закрыть">×</button></header><label>Базовая высота<output id="value-base" for="height-base">80%</output><input id="height-base" type="range" min="65" max="140" value="80" step="1" aria-label="Базовая высота"></label><label>Отступ до поворота линии<output id="value-turn" for="height-turn">80%</output><input id="height-turn" type="range" min="65" max="140" value="80" step="1" aria-label="Отступ до поворота линии"></label><label>Дополнительно между поколениями<output id="value-extra" for="height-extra">80%</output><input id="height-extra" type="range" min="65" max="140" value="80" step="1" aria-label="Дополнительно между поколениями"></label><footer><button id="preset-80">Компактно · 80%</button><button id="preset-100">Стандарт · 100%</button></footer></section>
 <dialog id="drawer" aria-labelledby="dtitle"></dialog>
 <div id="status" role="status"></div>
 <script src="data.js"></script>
