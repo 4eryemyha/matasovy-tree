@@ -124,6 +124,10 @@ for(const w of [320,390,600,768,1920]){
     const [l,r]=pair.p.map(id=>rails.find(b=>b.c.includes(id)));
     if(l?.p.length===2&&r?.p.length===2)assert(Math.abs(pair.x-(l.x+r.x)/2)<.01,'Баланс '+pair.p);
    }
+   const pitch=cardW+42;
+   assert(Math.abs(pos('I5').x-pos('I30').x)<4*pitch,'Ширина Наталья — Александр');
+   assert(Math.abs(pos('I6').x-pos('I8').x)<3*pitch,'Ширина Вячеслав — Михаил');
+   assert(bb.x2-bb.x1<24*pitch,'Дальние поколения растянули родословную');
    const spans=new Map();
    for(const a of rails){
     const child=pos(a.c[0]);

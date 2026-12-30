@@ -92,10 +92,26 @@ function ancestorGrid(){
   const pair=slots.get(id);
   if(!pair)return null;
   const [left,right]=pair.map(p=>p&&branch(p,depth+1));
-  const arm=left&&right?Math.max(1.16,left.hi+.66,.66-right.lo):.5;
-  return {id,pair,depth,left,right,arm,
-   lo:Math.min(-.5,left?left.lo-arm:0,right?right.lo+arm:0),
-   hi:Math.max(.5,left?left.hi-arm:0,right?right.hi+arm:0)};
+  // Compare only occupied depths. A deep extension with no neighbour
+  // on the other side must not widen a younger pair.
+  const contour=[{lo:-.5,hi:.5}];
+  let arm=.5;
+  if(left&&right){
+   const common=Math.min(left.contour.length,right.contour.length);
+   for(let d=0;d<common;d++){
+    const space=left.contour[d].hi-right.contour[d].lo+1.24;
+    arm=Math.max(arm,space/2);
+   }
+  }
+  for(const [sub,dx] of [[left,-arm],[right,arm]]){
+   if(!sub)continue;
+   sub.contour.forEach(({lo,hi},d)=>{
+    const band=contour[d+1]??={lo:Infinity,hi:-Infinity};
+    band.lo=Math.min(band.lo,lo+dx);
+    band.hi=Math.max(band.hi,hi+dx);
+   });
+  }
+  return {id,pair,depth,left,right,arm,contour};
  }
  function place(tree,cx){
   if(!tree)return;
