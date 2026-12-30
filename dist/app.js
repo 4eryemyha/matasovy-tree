@@ -926,23 +926,20 @@ for(const btn of $$('[data-group-view]')){
  btn.onpointerleave=()=>peek(null);
  btn.onfocus=()=>emphasize(btn.dataset.groupView);btn.onblur=()=>peek(null)
 }
-// Brief crossings should not dim the whole canvas. Hold the previous
-// selection through the gap between neighbouring cards.
-let hoverTimer=0,hoverTarget=null,hoverX=0,hoverY=0;
+// Commit the latest pointer hit once per paint, without a dwell timer.
+let hoverFrame=0,hoverTarget=null;
 function cancelHover(){
- if(hoverTimer)clearTimeout(hoverTimer);
- hoverTimer=0;hoverTarget=null;
+ if(hoverFrame)cancelAnimationFrame(hoverFrame);
+ hoverFrame=0;hoverTarget=null;
 }
 function hoverIntent(id,e){
  if(motion||moving||choosing||activeTrail||D.open||e.pointerType==='touch')return;
- if(id===guidePerson){cancelHover();return}
- if(hoverTimer&&id===hoverTarget&&(!id||Math.hypot(e.clientX-hoverX,e.clientY-hoverY)<6))return;
- cancelHover();
- hoverTarget=id;hoverX=e.clientX;hoverY=e.clientY;
- hoverTimer=setTimeout(()=>{
-  hoverTimer=0;
-  if(!motion&&!moving&&!activeTrail&&!choosing&&!D.open&&guideRow===null)peek(id);
- },id?(z<.375?165:125):185);
+ hoverTarget=id;
+ if(hoverFrame||id===guidePerson)return;
+ hoverFrame=requestAnimationFrame(()=>{
+  hoverFrame=0;
+  if(hoverTarget!==guidePerson&&!motion&&!moving&&!activeTrail&&!choosing&&!D.open&&guideRow===null)peek(hoverTarget);
+ });
 }
 function peek(id){
  cancelHover();
@@ -1130,6 +1127,7 @@ function prepareScale(){
  const pad=pos(root).h/2+34;
  for(const t of tiers){t.top-=pad;t.y+=pad}
  guidePerson=null;guideY=null;guideRow=null;
+ $('#guides').innerHTML='<i></i>'.repeat(tiers.length);
  $('#generation').innerHTML=tiers.map(({g,row})=>'<span data-tier="'+row+'"><b>'+generationLabel(g)+'</b></span>').join('');
 }
 function scalePaint(){
@@ -1143,7 +1141,7 @@ function scalePaint(){
  const viewportH=sky.clientHeight;
  const coord=t=>Math.round(ty+z*(t.top+t.y)/2);
  const guides=$('#guides');
- let ribbon='';
+
  for(const [i,t] of tiers.entries()){
   const el=marks[i];if(!el)continue;
   const y=coord(t),active=t===closest;
@@ -1155,9 +1153,13 @@ function scalePaint(){
   el.style.height=height+'px';
   el.style.transform='translateY('+top+'px)';
   if(el.firstElementChild)el.firstElementChild.style.top=Math.min(Math.max(height/2,15-top),Math.max(12,Math.min(height-12,viewportH-top-15)))+'px';
-  if((person||guideRow!==null)&&active)ribbon='<i style="top:'+top+'px;height:'+height+'px"></i>';
+  const band=guides.children[i];
+  if(band){
+   band.style.top=top+'px';band.style.height=height+'px';
+   band.classList.toggle('visible',active&&(!!person||guideRow!==null));
+  }
  }
- if(guides.innerHTML!==ribbon)guides.innerHTML=ribbon;
+
 }
 function selectTier(row){
  if(row===guideRow)return;
@@ -1182,7 +1184,7 @@ sky.addEventListener('pointermove',e=>{
   if(!guideFrame)guideFrame=requestAnimationFrame(()=>{guideFrame=0;scalePaint()});
  }
 });
-sky.addEventListener('pointerleave',()=>{guideY=null;if(guidePerson||hoverTimer)peek(null);else scalePaint()});
+sky.addEventListener('pointerleave',()=>{guideY=null;if(guidePerson||hoverFrame)peek(null);else scalePaint()});
 let lastOverview=null,lastPercent='',dragFrame=0;
 function queuePaint(){
  if(!dragFrame)dragFrame=requestAnimationFrame(()=>{dragFrame=0;paint()});
@@ -1203,7 +1205,7 @@ function paint(){
  fitBtn.title=overview?'Вернуться к крупным карточкам':'Показать дерево целиком';
  fitBtn.setAttribute('aria-label',fitBtn.title);fitBtn.setAttribute('aria-pressed',String(overview));
  }
- surface.style.transform='translate3d('+tx+'px,'+ty+'px,0) scale('+z+')';
+ surface.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';
  const percent=Math.round(100*z)+'%';
  if(percent!==lastPercent){lastPercent=percent;$('#scale').textContent=percent}
 }
@@ -1272,6 +1274,7 @@ function center(id,level=1){
 const reduceZoom=window.matchMedia('(prefers-reduced-motion: reduce)');
 let motion=null;
 function stopZoom(){
+ sky.classList.remove('zooming');
  if(motion){cancelAnimationFrame(motion.frame);motion=null;lastDetailScale=0;refreshLabels()}
 }
 function stepZoom(time){
@@ -1284,7 +1287,7 @@ function stepZoom(time){
  const to=readableLevel(next);
  q.level=done||next<.345?to:blend(q.level,to,1-Math.exp(-dt/58));
  zoom(next,q.x,q.y);
- if(done){motion=null;lastDetailScale=0;refreshLabels()}
+ if(done){sky.classList.remove('zooming');motion=null;lastDetailScale=0;refreshLabels()}
  else q.frame=requestAnimationFrame(stepZoom)
 }
 function smoothZoom(value,x=sky.clientWidth/2,y=sky.clientHeight/2){
@@ -1293,6 +1296,7 @@ function smoothZoom(value,x=sky.clientWidth/2,y=sky.clientHeight/2){
  const now=performance.now();
  if(!motion){
   peek(null);
+  sky.classList.add('zooming');
   motion={level:readableLevel(z),tick:now,frame:requestAnimationFrame(stepZoom)}
  }
  Object.assign(motion,{target,x,y,started:now})
@@ -1350,7 +1354,7 @@ sky.addEventListener('pointerover',e=>{
 sky.addEventListener('pointermove',e=>{
  if(e.buttons||moving||motion||guideRow!==null||e.pointerType==='touch')return;
  const id=pointed(e.target);
- if(id||guidePerson||hoverTimer)hoverIntent(id,e);
+ if(id||guidePerson||hoverFrame)hoverIntent(id,e);
 });
 sky.addEventListener('pointerout',e=>{
  if(pointed(e.target)&&!pointed(e.relatedTarget))hoverIntent(null,e);

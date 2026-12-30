@@ -138,8 +138,9 @@ main:has(#lineage:not([hidden])) .key{visibility:hidden}
 #sky.choose .nodeadd,#sky.choose .peers{display:none}
 .node,.knot{transition:opacity .15s ease}
 .wire,.halo{stroke:currentColor;stroke-width:var(--wire-width);stroke-linecap:round;stroke-linejoin:round;fill:none}
-.halo{stroke:none;stroke-width:var(--halo-width)}
-.lit-group .halo,#traced .halo{stroke:color-mix(in srgb,currentColor 20%,var(--stage))}
+.halo{stroke:color-mix(in srgb,currentColor 20%,var(--stage));stroke-width:var(--halo-width);opacity:0;transition:opacity .25s ease}
+.lit-group .halo,#traced .halo{opacity:1}
+#sky:not(.zooming):not(.grab) .wire{transition:stroke-width .22s ease}
 .whole .knot{opacity:.94}
 #sky.lit .knot:not(.lit-group){opacity:.14}
 #sky.lit .node:not(.lit-person){opacity:.36}
@@ -320,8 +321,8 @@ main:has(#lineage:not([hidden])) .hypothesisCount{display:none}
 #generation span.base{color:var(--brand);background:#d4e4d7}
 #generation span.lit{background:var(--brand);color:white;box-shadow:0 2px 6px #367c551a;border-color:var(--brand)}
 #guides{left:44px;right:0}
-#guides i{position:absolute;inset:auto 0 auto 0;background:linear-gradient(90deg,#29754c22,#51966412 55%,#528e640c);border-block:1px solid #387a4c44;animation:drawGuide .18s ease-out}
-@keyframes drawGuide{from{opacity:0;scale:.85 1;transform-origin:left}}
+#guides i{position:absolute;inset:auto 0 auto 0;background:linear-gradient(90deg,#29754c22,#51966412 55%,#528e640c);border-block:1px solid #387a4c44;opacity:0;transition:opacity .24s ease-out}
+#guides i.visible{opacity:1}
 @media(prefers-reduced-motion:reduce){#guides i{animation:none}}
 @media(max-width:600px){#generation{width:31px}#generation span{left:3px;width:25px;font-size:10px}#generation span b{font-size:9px;letter-spacing:-.45px}#guides{left:31px}#branchOpen{font-size:12px}}
 
@@ -366,11 +367,11 @@ main .bottom{left:max(3.3%,calc(var(--ruler) + 12px));z-index:4}
  main .bottom{left:6px}
 }
 
-#surface{will-change:transform}
+#sky.zooming #surface,#sky.grab #surface{will-change:transform}
 #sky.family-view #nodes .person .txt,#sky.family-view #nodes .portrait{visibility:hidden}
 /* Keep the same gentle fade at overview and detail scales. */
-#sky .node,#sky .knot{transition:opacity .2s ease-out}
-#sky.lit.preview-kin .node:not(.lit-person){opacity:.61}
+#sky .node,#sky .knot{transition:opacity .32s cubic-bezier(.35,0,.4,1)}
+#sky.lit.preview-kin .node:not(.lit-person){opacity:.66}
 #sky.lit.preview-kin .knot:not(.lit-group){opacity:.38}
 #sky .person:hover{transform:none}
 @media(prefers-reduced-motion:reduce){#sky .node,#sky .knot{transition:none}}
