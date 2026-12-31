@@ -816,7 +816,7 @@ function branchGeometry(a,ports=null){
    let X=pos(id).x;
    d+='M'+(X+Math.sign(x-X)*cardW/2)+' '+y+'H'+x;
   }
-  const marker=a.divorced?'<path d="M-5 5L1 -5M-1 5L5 -5" fill="none" stroke="currentColor" stroke-width="1.6"><title>Брак расторгнут</title></path>':a.coParentsOnly?'<text y="4.5" text-anchor="middle" fill="currentColor" font-size="14"><title>Родители по семейной версии. Венчание не установлено</title>·</text>':P(pathsHeart,.55,'var(--gold)','var(--gold)');
+  const marker=a.divorced?'<path d="M-5 5L1 -5M-1 5L5 -5" fill="none" stroke="currentColor" stroke-width="1.6"><title>Брак расторгнут</title></path>':a.coParentsOnly?'<text y="4.5" text-anchor="middle" fill="currentColor" font-size="14"><title>Родители. Венчание не установлено</title>·</text>':P(pathsHeart,.55,'var(--gold)','var(--gold)');
   marks+='<g transform="translate('+x+' '+y+')"><circle r="11.5" fill="var(--bar)" stroke="currentColor" stroke-opacity=".4"/>'+marker+'</g>'
  }
  if(!xs.length)return {d,marks};
@@ -1070,7 +1070,7 @@ function branchMenu(){
  '<h3>Бабкины · Осинов Куст</h3>'+
  jump('I37','Иван и Прасковья','Семья Бабкиных · начало XX века')+
  jump('I65','Афанасий Иванович','Брат Ивана · родился в 1900 году')+
- jump('I171','Иван Земляков и Арина Матвеевна','Родители Филата по семейной версии')+
+ jump('I171','Иван Земляков и Арина Матвеевна','Родители Филата')+
  jump('I67','Филат и Матрёна','Вместе в ведомости 1848 года')+
  '<h3>Семья отчима Филата</h3>'+
  jump('I107','Архип Панкратович','Отчим Филата · двор № 17 в 1858 году')+
