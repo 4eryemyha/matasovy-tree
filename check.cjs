@@ -67,7 +67,14 @@ assert.equal(parents('I102').join(','),'I67');
 assert.equal(parents('I105').join(','),'I67,I104');
 assert.equal(parents('I106').join(','),'I67,I104');
 assert.deepEqual(parents('I67').join(','),'I171,I108');
-assert(parents('I67').every(p=>possibleParent(p,'I67')));
+assert(parents('I67').every(p=>!possibleParent(p,'I67')));
+assert(fam('I67').coParentsOnly);
+assert(!possibleParent('I67','I63') && parents('I63').includes('I67'));
+assert.equal(parents('I171').join(','),'I216');
+assert.equal(parents('I203').join(','),'I63');
+assert.equal(parents('I210').join(','),'I68,I159');
+assert.equal(parents('I214').join(','),'I211,I212');
+assert(!classify('I159').up.has('I211'));
 assert.equal(parents('I161').join(','),'I165,I166');
 assert(!possibleParent('I165','I161'));
 assert.equal(parents('I174').join(','),'I68,I159');
@@ -163,7 +170,7 @@ for(const w of [320,390,600,768,1920]){
     const rail=rails.find(a=>a.p.includes(id));
     assert(Math.abs(rail.x-mid(rail.c.map(i=>pos(i).x)))<=.51,'Центр скобки '+id+' / '+w);
    }
-   assert.equal(positions.size,179);
+   assert.equal(positions.size,193);
    const filatRails=rails.filter(a=>a.p.includes('I67'));
    assert.equal(filatRails.length,2);
    assert.equal(filatRails[0].rail,filatRails[1].rail);
@@ -208,7 +215,7 @@ for(const w of [320,390,600,768,1920]){
    assert(pos('I33').x-pos('I10').x<pos('I55').x-pos('I54').x);
    assert(pos('I11').x-pos('I10').x<=2*(cardW+85));
    assert(routeTo('I107').some(s=>relation(s)==='Отчим'));
-   assert(routeTo('I171').some(s=>relation(s)==='Возможный отец'));
+   assert(routeTo('I171').some(s=>s.to==='I171'&&relation(s)==='Отец'));
 
 
 

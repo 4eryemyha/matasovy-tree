@@ -228,6 +228,7 @@ function layout(){
   insertBefore('I121','I106','I69');
   insertBefore('I139','I139','I138');
   insertBefore('I136','I136','I37');
+  insertBefore('I203','I203','I136');
   insertBefore('I41','I42','I30');
   insertBefore('I121','I121','I119');
   ordered.forEach((unit,i)=>unit.rank=i);
@@ -401,11 +402,11 @@ function layout(){
   const east=(x,list,stride)=>run(edge+x,list,stride);
   // Each run is a household. Keep spouses close and leave a wider gap between sibling groups.
   east(5.55,[104,67]);
-  east(6.05,[171,108,107]);
-  east(12.45,[112,113,129,111,172,127,128]);
-  east(13.45,[154,114,156,115,151,150,173]);
-  east(13.95,[155]);east(15.5,[157,158]);east(17.9,[152,153]);
-  east(.5,[141,105,106]);east(6.7,[102,117]);east(8.72,[103]);east(10.92,[63,64]);
+  east(3.05,[217,218,219,171,108,107,220,221]);east(6.55,[216]);
+  east(13.45,[112,113,129,111,172,127,128]);
+  east(14.45,[154,114,156,115,151,150,173]);
+  east(14.95,[155]);east(16.5,[157,158]);east(18.9,[152,153]);
+  east(.5,[141,105,106]);east(6.7,[102,117]);east(8.72,[103]);east(11.98,[63,64]);
   east(0,[142,143,144,146,145]);east(2.85,[148,149,147]);
   east(5.36,[140,139]);east(7.52,[138,137,118]);
   // The Babkin–Starikov marriage is the cut between both full pedigrees,
@@ -413,20 +414,20 @@ function layout(){
   const westLimit=Math.max(...chart.values())/pitch;
   const husband=westLimit+.72;
   const michael=at(63);
-  run(michael,[136]);
+  run(michael-1,[203,136]);
   const step=(husband-michael)/4;
   run(michael+step,[65,66,135],step);
   run(husband,[37,62]);
   // The descendants of Matvey use a separate upper tier.
   const maternal=chart.get('I62')/pitch;
   const right=(x,list)=>run(maternal+.24+x,list);
-  right(.55,[163,164]);right(2.9,[68,159]);right(3.4,[160,174]);
-  right(.4,[162,161]);right(3.9,[170]);
-  right(.1,[169,165,166]);right(.6,[167]);right(.6,[168,185]);
-  right(2.1,[187,186,188]);right(3.1,[189]);
-  right(5.5,[192,193,194,195]);right(10.1,[198,199,200,201,202]);
-  right(7,[190,191]);right(12.1,[196,197]);
-  right(6.35,[182,183]);right(6.35,[184]);
+  right(.55,[163,164]);right(4.9,[68,159]);right(5.4,[160,174,210]);
+  right(.1,[208,209]);right(2.5,[162,161,204,205]);right(7.2,[170]);
+  right(.6,[169]);right(2,[206,207,165,166]);right(2.3,[167]);right(2.3,[168,185]);
+  right(3.8,[187,186,188]);right(6.15,[189]);
+  right(7.2,[192,193,194,195]);right(11.8,[198,199,200,201,202]);
+  right(8.7,[190,191]);right(13.8,[196,197]);
+  right(8.05,[182,183]);right(8.05,[184]);
   // Fit each household, including a partner, between the first child
   // and the far end of the rail. Recompute the span on family updates.
   const households=children('I37').filter(i=>i!=='I35').map(i=>
@@ -1063,12 +1064,13 @@ function branchMenu(){
  const jump=(id,title,sub)=>'<button class="row branch-choice" data-visit="'+id+'">'+avatar(by(id))+'<span><strong>'+esc(title)+'</strong><small>'+esc(sub)+'</small></span>'+icon('more')+'</button>';
  let html='<button class="row branch-home" data-go="returnHome">'+icon('back')+(branchViews.length?'К моей ветке · прежний вид':'К началу дерева')+'</button>';
  if(branchViews.length>1)html+='<button class="row" data-go="backView">'+icon('back')+'На шаг назад</button>';
- html+='<h3>Отдельные деревья</h3><div class="scene-list"><button data-go="archip">Архип и Арина · семья и предки</button><button data-go="zem">Земляковы · семья Савелия</button><button data-visit="I133">Иван Игнатович · запись 1822 года</button></div><h3>На основном дереве</h3>'+
+ html+='<h3>Отдельные деревья</h3><div class="scene-list"><button data-go="archip">Архип и Арина · семья и предки</button><button data-go="zem">Земляковы · семья Савелия</button><button data-visit="I211">Земляковы · семья Афанасия</button><button data-visit="I133">Иван Игнатович · запись 1822 года</button></div><h3>На основном дереве</h3>'+
  '<div class="scene-list"><button data-go="babkin">Архип и Филат</button><button data-go="filat">Дети Филата</button><button data-go="children">Девять детей Бабкиных</button><button data-go="alimov">Алимовы и Глазуновы</button></div>'+
  '<p class="minor">Прямые предки выделены зелёной рамкой. Пунктир с вопросом отмечает предполагаемое родство. Связь с отчимом подписана отдельно.</p>'+
  '<h3>Бабкины · Осинов Куст</h3>'+
  jump('I37','Иван и Прасковья','Семья Бабкиных · начало XX века')+
  jump('I65','Афанасий Иванович','Брат Ивана · родился в 1900 году')+
+ jump('I171','Иван Земляков и Арина Матвеевна','Родители Филата по семейной версии')+
  jump('I67','Филат и Матрёна','Вместе в ведомости 1848 года')+
  '<h3>Семья отчима Филата</h3>'+
  jump('I107','Архип Панкратович','Отчим Филата · двор № 17 в 1858 году')+
@@ -1076,10 +1078,10 @@ function branchMenu(){
  jump('I109','Панкрат и Прасковья','Родители Архипа · двор № 57 в 1816 году')+
  jump('I111','Матвей и Татьяна','Венчание в феврале 1850 года')+
  jump('I116','Иван Игнатович и Федора','Брат Панкрата и его жена')+
- jump('I133','Иван Игнатович · запись 1822 года','Возможный отец Филата. Сверить с ревизией')+
+ jump('I133','Иван Игнатович · запись 1822 года','Прежняя версия отцовства. Сверить с ревизией')+
  jump('I123','Аникей Игнатович','Брат Панкрата · ревизия 1816 года')+
- '<h3>Возможное родство</h3><section class="kin-lead"><strong>Бабкины · дворы № 46–48</strong><p>В венчании Григория назван его отец Феофилакт Иванов Бабкин. Родство Ивана с Григорием вероятно. Фёдор может оказаться повторным чтением имени Феодосия.</p>'+
- jump('I102','Григорий · двор № 46','Возможный брат Ивана')+
+ '<h3>Родство и источники</h3><section class="kin-lead"><strong>Бабкины · дворы № 46–48</strong><p>В венчании Григория назван его отец Феофилакт Иванов Бабкин. В семейном дереве Иван и Григорий приняты братьями по совокупности записей. Фёдор может оказаться повторным чтением имени Феодосия.</p>'+
+ jump('I102','Григорий · двор № 46','Брат Ивана по семейной версии')+
  jump('I63','Иван · двор № 47','Сопоставить отчества Филатов и Феофилактов')+
  jump('I103','Фёдор · двор № 48','Проверить имя по метрике и состав двора')+'</section>'+
  '<section class="kin-lead"><strong>Стариковы · Старяковы</strong><p>В метриках Александры и Василия мать записана как Параскева Васильева. Василий Стариков и Ирина Землякова обвенчались в 1889 году. Их родство с Прасковьей пока не установлено.</p>'+
