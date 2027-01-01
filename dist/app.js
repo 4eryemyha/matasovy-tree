@@ -389,7 +389,13 @@ function layout(){
    run(start,pair);run(start,older);
   }
   run(middle(15,25),[26]);run(at(26),[29]);
-  run(middle(13,9)-.5,[6,7,21]);
+  // Keep the Gostev siblings on Vyacheslav's side of the couple.
+  run(at(89),[6,7,21]);
+  // The brothers share a father. Fyodor's descendants extend away from Lavrenty.
+  west(at(79)-1.4,[256,255,254,253,252,251]);
+  run(at(256),[257,258]);run(at(253)-.5,[259,260]);
+  run(middle(256,251),[249]);run(middle(249,27),[250]);
+  run(middle(249,27),[98]);
   run(.65,[31,32]);run(.65,[69,61]);
   // Natalya over Nadezhda. The Fomichev children stay on their parents' columns.
   run(2.2,[30,10]);
@@ -441,8 +447,20 @@ function layout(){
   const stem=at(167);
   run(stem-4.85,[189]);run(stem-3.5,[169,206,207,165,166]);
   run(at(169)-.85,[208,209]);
-  run(at(165)-1.75,[204,205,162,161]);
-  run(at(161)-2.3,[163,164]);run(at(161),[68,159]);
+  run(at(165)-.75,[204,205,161,162]);
+  run(at(161)-2.5,[261,163,262,164]);
+  // Bound the entire Gorekin household between Dmitry and Irina's family.
+  const g=at(162);
+  run(g+.45,[263,264,273,274,271,272]);
+  run(g+1.6,[265,266]);run(middle(265,266),[267]);
+  run(at(272)+1.28,[285,286,287,288]);
+  run(g+1,[270,268,269]);
+  run(middle(285,288)-.5,[276,284]);run(middle(268,276),[275]);
+  run(at(275)+1.2,[278,281]);run(at(284)+1.25,[279,282]);
+  run(at(279),[280]);run(at(282),[283]);
+  run(middle(275,282),[277]);
+  const gorekinEnd=Math.max(...Array.from({length:26},(_,j)=>at(263+j)));
+  run(gorekinEnd,[68,159]);
   run(middle(68,159),[160,174,210,239]);
   const isay=at(159)+.32;
   run(isay,[180,222,178,179,181]);
@@ -569,7 +587,7 @@ function familyPlural(value){
 }
 function collectBranches(){
  branchesById.clear();
- const hues=new Map([['матасовы',153],['гостевы',263],['курбатовы',32],['шакины',354],['раскосовы',200],['дюковы',208],['радины',315],['пятковы',28],['чекаловы',210],['алимовы',185],['бабкины',348],['стариковы',35],['земляковы',104],['глазуновы',279],['сидоровы',117],['скогоревы',325],['захаровы',45],['фалины',88],['чибисовы',234],['фомичёвы',307],['ивановы',16]]);
+ const hues=new Map([['горекины',191],['шатарины',9],['матасовы',153],['гостевы',263],['курбатовы',32],['шакины',354],['раскосовы',200],['дюковы',208],['радины',315],['пятковы',28],['чекаловы',210],['алимовы',185],['бабкины',348],['стариковы',35],['земляковы',104],['глазуновы',279],['сидоровы',117],['скогоревы',325],['захаровы',45],['фалины',88],['чибисовы',234],['фомичёвы',307],['ивановы',16]]);
  function branch(id,seen=new Set()){
   if(branchesById.has(id))return branchesById.get(id);
   if(seen.has(id))return '';
@@ -754,7 +772,7 @@ function measureRows(){
 function arrangeRows(h,cards){
  const lift=new Map(),tier=h+ordinaryGap();
  if(pos(db.start)?.curated){
-  for(const n of [155,157,158,152,153,148,149,147,20,41,42])lift.set('I'+n,tier);
+  for(const n of [155,157,158,152,153,148,149,147,20,41,42,267])lift.set('I'+n,tier);
  }
  const rows=[...new Set([...positions.values()].map(p=>p.row))].sort((a,b)=>a-b);
  const expanded=new Set([...lift.keys()].map(id=>pos(id).row));
@@ -1093,6 +1111,10 @@ function branchMenu(){
  html+='<h3>Отдельные деревья</h3><div class="scene-list"><button data-go="archip">Архип и Арина · семья и предки</button><button data-visit="I211">Земляковы · семья Афанасия</button><button data-visit="I244">Козловы · версия об Улите</button><button data-visit="I133">Иван Игнатович · запись 1822 года</button></div><h3>На основном дереве</h3>'+
  '<div class="scene-list"><button data-go="babkin">Архип и Филат</button><button data-go="filat">Дети Филата</button><button data-go="children">Девять детей Бабкиных</button><button data-go="alimov">Алимовы и Глазуновы</button><button data-go="zem">Земляковы · родители Ирины</button></div>'+
  '<p class="minor">Прямые предки выделены зелёной рамкой. Пунктир с вопросом отмечает предполагаемое родство. Связь с отчимом подписана отдельно.</p>'+
+ '<h3>Матасовы · Белозеро и Донской</h3>'+
+ jump('I27','Лаврентий и его братья','Три брата и общая маслобойня')+
+ jump('I249','Фёдор Матасов','Пятеро детей · семейный рассказ')+
+ jump('I255','Мария Матасова и Виктор Шатарин','Дочери Валентина и Галина')+
  '<h3>Бабкины · Осинов Куст</h3>'+
  jump('I37','Иван и Прасковья','Семья Бабкиных · начало XX века')+
  jump('I65','Афанасий Иванович','Брат Ивана · родился в 1900 году')+
@@ -1114,6 +1136,10 @@ function branchMenu(){
  jump('I62','Прасковья · жена Ивана','В девичестве Старикова')+
  jump('I68','Василий и Ирина','Венчание № 39 в 1889 году')+
  jump('I165','Филипп Никифорович','Дмитрий в ревизиях 1850 и 1858 годов.')+'</section>'+
+ '<section class="kin-lead"><strong>Горекины · семья Иустинии</strong>'+
+ jump('I162','Иустиния и Дмитрий Стариковы','Родители Василия · семейная реконструкция')+
+ jump('I263','Макар и Елена','Устинья и Иван в ревизии 1858 года')+
+ jump('I275','Ермолай Евтеевич','Тихон и Ананий в 1811 и 1816 годах')+'</section>'+
  '<section class="kin-lead"><strong>Земляковы · семья Ирины Исаевны</strong>'+
  jump('I180','Исай Земляков и Екатерина','Родители Ирины · семейная версия')+
  jump('I175','Герасим и Ирина','Родители Савелия · ревизии 1816 и 1834 годов')+

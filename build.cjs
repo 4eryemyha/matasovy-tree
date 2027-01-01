@@ -13,5 +13,18 @@ fs.mkdirSync('public',{recursive:true});
 fs.writeFileSync('public/index.html',page);
 fs.mkdirSync('docs',{recursive:true});
 fs.writeFileSync('docs/index.html',page);
-if(process.argv.includes('--local'))fs.writeFileSync('../Древо.html',page);
+if(process.argv.includes('--local')){
+ // Full birth dates stay outside the repository and both public builds.
+ const personal='../Локальные даты.json';
+ if(fs.existsSync(personal)){
+  const dates=JSON.parse(read(personal));
+  for(const person of db.people){
+   const date=dates[person.id];
+   if(date&&/^\d{2}\.\d{2}\.\d{4}$/.test(date)&&date.slice(-4)===person.birth)person.birth=date;
+  }
+  if(!page.includes(data))throw Error('Не найдены данные дерева');
+  page=page.replace(data,()=>'const SEED='+JSON.stringify(db).replaceAll('<','\\u003c')+';\n');
+ }
+ fs.writeFileSync('../Древо.html',page);
+}
 console.log(db.people.length+' карточек, '+db.fams.length+' семей');

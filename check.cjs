@@ -144,6 +144,17 @@ const childrenSeen=new Set();
 for(const f of db.fams)for(const id of f.children){
  assert(!childrenSeen.has(id),'Две родительские записи '+id);childrenSeen.add(id)
 }
+assert.equal(parents('I68').join(','),'I161,I162');
+assert.equal(parents('I162').join(','),'I263,I264');
+for(const id of ['I162','I263','I268','I275','I277']){
+ assert(classify('I5','line').up.has(id)&&!classify('I4','line').up.has(id));
+}
+assert.deepEqual(sharedSiblings('I27').sort().join(','),'I249,I250');
+assert.equal(children('I249').length,5);
+assert.equal(parents('I252').join(','),'I249');
+assert.equal(parents('I255').join(','),'I249');
+assert.equal(parents('I257').join(','),'I256,I255');
+assert.equal(parents('I260').join(','),'I253');
 assert.equal(children('I37').length,9);
 assert.equal(children('I37').filter(i=>by(i).memorial).length,3);
 assert.equal(children('I43').length,2);
@@ -197,7 +208,14 @@ for(const w of [320,390,600,768,1920]){
     assert(pos('I'+id).x<=pos('I68').x,'Стариковы '+id);
    }
    for(const id of [190,196])for(const child of children('I'+id))assert(pos(child).x<pos('I187').x);
-   assert.equal(pos('I161').x,pos('I68').x);
+   assert(pos('I161').x<pos('I162').x);
+   for(let id=263;id<=288;id++){
+    assert(pos('I'+id).x>=pos('I162').x && pos('I'+id).x<pos('I159').x,'Горекины '+id);
+   }
+   for(const id of [28,77,84,85,86,87,88,89,100,101])assert(pos('I'+id).x<=pos('I6').x);
+   for(const id of [16,17,18,19,9,15,22,23,24,25])assert(pos('I'+id).x>=pos('I7').x);
+   for(let id=249;id<=260;id++)assert(pos('I'+id).x<pos('I27').x);
+
   }
   if(m==='line'){
    for(const f of rails)if(f.p.length===1)assert.equal(pos(f.p[0]).x,pos(f.c[0]).x,'Один родитель '+f.p);
@@ -243,7 +261,7 @@ for(const w of [320,390,600,768,1920]){
     const rail=rails.find(a=>a.p.includes(id));
     assert(Math.abs(rail.x-mid(rail.c.map(i=>pos(i).x)))<=.51,'Центр скобки '+id+' / '+w);
    }
-   assert.equal(positions.size,217);
+   assert.equal(positions.size,257);
    for(let id=228;id<=238;id++)assert(pos('I'+id).x>pos('I159').x);
    assert(!positions.has('I244'));
    const filatRails=rails.filter(a=>a.p.includes('I67'));
@@ -256,7 +274,7 @@ for(const w of [320,390,600,768,1920]){
    for(const [a,b] of [[10,38],[70,41],[39,42],[63,136]])assert.equal(pos('I'+a).x,pos('I'+b).x);
    for(const [a,b] of [[8,13],[13,84],[89,19],[32,38],[38,70],[39,40],[40,34],[35,43]])
     assert(pos('I'+b).x-pos('I'+a).x>=cardW+32);
-   assert(Math.abs(pos('I6').x+pos('I7').x-pos('I13').x-pos('I9').x)<.01);
+   assert.equal(pos('I6').x,pos('I89').x);
    for(const a of rails)for(const b of rails)if(a!==b){
     for(const [x,y] of [[a.x,a.from],...a.c.map(i=>[tapX(a,i),pos(i).y-pos(i).h/2])]){
      if(x>=b.left-5&&x<=b.right+5)assert(b.rail<Math.min(y,a.rail)||b.rail>Math.max(y,a.rail),'Пересечение '+a.p+' / '+b.p);
