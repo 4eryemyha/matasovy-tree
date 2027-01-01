@@ -570,8 +570,6 @@ function dates(p){
  const b=date(p.birth),d=date(p.death);
  return b&&d?b+' — '+d:b?'род. '+b:d?'ум. '+d:''
 }
-// All poses use the same measured card, so zooming never changes the graph layout.
-let labelPoses=[],lastDetailScale=0;
 function zoomName(p){
  const token=v=>'<span class="namePart">'+esc(v)+'</span>';
  if(p.label)return '<strong>'+token(p.label)+'</strong>';
@@ -625,88 +623,43 @@ function collectBranches(){
  }
 
 }
+// Native text. Only the camera scales. All label layers share the same card.
 function compactLabel(p){
  const first=p.noGiven?'Имя не установлено':p.given.split(' ')[0]||p.label||'Имя неизвестно';
- const label=first.split(' ').map(s=>s.length).reduce((a,b)=>Math.max(a,b),0);
- const size=Math.min(58,cardW*1.24/label);
- return '<span class="short-name" aria-hidden="true" style="font-size:'+size+'px">'+esc(first)+'</span>'
+ const words=p.label?p.label.split(' '):[p.surname,...(p.noGiven?'… '+p.given:p.given).split(' ')].filter(Boolean);
+ const lines=words.map((w,i)=>'<span'+(!i&&p.surname?' class="headline"':'')+'>'+esc(w)+'</span>').join('');
+ return '<span class="short-name" aria-hidden="true"><b>'+esc(first)+'</b></span><span class="read-name" aria-hidden="true">'+lines+'</span>'
 }
 function branchLabel(id){
- const halves=branchesById.get(id).halves;
- if(halves)return '<span class="surnamePair" aria-hidden="true">'+halves.map((s,i)=>'<span class="side side'+i+'"><b>'+esc(s||'—')+'</b><i>'+esc(s?s[0]:'—')+'</i></span>').join('')+'</span>';
- const name=branchesById.get(id).name;
- return '<span class="family-name" aria-hidden="true">'+esc(name||'—')+'</span><span class="mono" aria-hidden="true">'+esc(name?name[0].toUpperCase():'—')+'</span>'
+ const {halves,name}=branchesById.get(id);
+ if(halves)return '<span class="surnamePair" aria-hidden="true">'+halves.map((s,i)=>'<span class="side side'+i+'">'+esc(s?s[0]:'—')+'</span>').join('')+'</span>';
+ return '<span class="mono" aria-hidden="true">'+esc(name?name[0].toUpperCase():'—')+'</span>'
 }
 function wireColor(a){
  const id=[...a.p,...a.c].find(i=>branchesById.get(i)?.name);
  return id?branchesById.get(id).style:'--branch:#93958a'
 }
+// Read natural widths once after layout, then write sizes in a separate pass.
+// These sizes stay constant throughout pan, hover, and wheel events.
 function prepareLabels(){
- const rect=el=>({el,x:el.offsetLeft,y:el.offsetTop,w:el.offsetWidth,h:el.offsetHeight});
- labelPoses=$$('#nodes .person').map(button=>{
-  const w=button.clientWidth,h=button.clientHeight,mobile=w<240;
-  const pic=rect(button.querySelector('.portrait')),parts=[...button.querySelectorAll('.namePart')].map(rect);
-  const initials=button.querySelector('.mono')?rect(button.querySelector('.mono')):null;
-  if(initials){
-  const surname=rect(button.querySelector('.family-name'));
-  const size=Math.min((w-34)/surname.w,Math.min(h-32,80)/surname.h);
-  const target=[(w-size*surname.w)/2,(h-size*surname.h)/2,size];
-  pose(surname,target,target,1);
-  }else{
-   for(let tag of button.querySelectorAll('.side b,.side i')){
-    let k=Math.min(tag.textContent==='—'?1:3,(w/2-13)/tag.offsetWidth,(h-18)/tag.offsetHeight);
-    tag.style.transform='translate(-50%,-50%) scale('+k+','+Math.min(k*1.24,(h-18)/tag.offsetHeight)+')'
-   }
-  }
-  const anchor=(t,cx,cy,scale)=>[cx-t.x-t.w*scale/2,cy-t.y-t.h*scale/2,scale];
-  const face=mobile?Math.min(58,h*.27):72;
-  const left=mobile?12:face+30;
-  const capacity=w-left-12;
-  pic.near=anchor(pic,mobile?w/2:face/2+15,mobile?face/2+12:h/2,face/pic.w);
-  const stacked=(target,sizes,x,y,space,available,centered)=>{
-   const scales=parts.map((t,i)=>Math.min(sizes[i?1:0]/t.h,space/t.w));
-   const budget=parts.reduce((sum,t,i)=>sum+t.h*scales[i],0);
-   const ratio=Math.min(1,available/budget);
-   let head=y-budget*ratio/2;
-   parts.forEach((t,i)=>{
-    const s=scales[i]*ratio;
-    t[target]=anchor(t,centered?x:x+t.w*s/2,head+t.h*s/2,s);
-    head+=t.h*s;
-   })
-  };
-  const top=mobile?face+18:0;
-  stacked('near',mobile?[29,25]:[32,28],mobile?w/2:left,(h+top)/2,capacity,h-top-16,mobile);
-  stacked('mid',mobile?[32,28]:[38,33],mobile?w/2:left,(h+top)/2,capacity,h-top-16,mobile);
-  stacked('far',mobile?[37,34]:[46,41],w/2,h/2,w-36,h-18,true);
-  const name=parts[0];
-  name.solo=anchor(name,w/2,h/2,Math.min((w-48)/name.w,(h-18)/name.h,(mobile?64:76)/name.h));
-  if(initials)initials.far=anchor(initials,w/2,h/2,Math.min((w-44)/initials.w,(h-14)/initials.h));
-  if(initials)pose(initials,initials.far,initials.far,1);
-  return {pic,parts,point:pos(button.dataset.person)}
+ const narrow=cardW<240, available=cardW-(narrow?24:110);
+ const sizes=$$('#nodes .person').map(button=>{
+  const short=button.querySelector('.short-name b'),name=button.querySelector('.read-name');
+  const w=Math.max(1,...Array.from(name.children,part=>part.offsetWidth));
+  const size=Math.floor(Math.min(narrow?26:29,32*available/w,(button.clientHeight-(narrow?84:22))/(name.children.length*1.1)));
+  const fit=width=>Math.floor(32*width/Math.max(1,short.offsetWidth));
+  return {short,name,size,wide:Math.min(58,fit(cardW-26)),small:Math.min(40,fit(available))}
  });
- lastDetailScale=0
-}
-function ramp(begin,end,v){
- const k=Math.max(0,Math.min(1,(v-begin)/(end-begin)));
- return k*k*(3-2*k)
+ for(const {short,name,size,wide,small} of sizes){
+  name.style.fontSize=Math.max(10,size)+'px';
+  short.style.setProperty('--wide-name',wide+'px');
+  short.style.setProperty('--small-name',small+'px');
+ }
 }
 const blend=(a,b,f)=>a+(b-a)*f;
-function pose(t,from,to,amount,yAmount=amount){
- const x=blend(from[0],to[0],amount),y=blend(from[1],to[1],yAmount),s=blend(from[2],to[2],amount);
- t.el.style.transform=x||y||s!==1?'translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px) scale('+s.toFixed(4)+')':''
-}
-const rest=[0,0,1];
-// Aim for whole levels. Even a wheel stop right on a boundary resolves into a readable label.
-function readableLevel(scale){
- if(scale>=.76)return .81;
- if(scale>=.345)return Math.max(.47,Math.min(.635,scale));
- if(scale>=.185)return .385;
- return .29
-}
-let wireZoom=0,lastStripe=0;
+let labelMode=-1;
+let wireZoom=0;
 function refreshLabels(){
- const ink=sky.style;
- const viewW=sky.clientWidth,viewH=sky.clientHeight;
  // Keep inherited SVG variables off the thousands of card descendants.
  if(!wireZoom||Math.abs(z-wireZoom)>.085*wireZoom){
   const lines=$('#links').style;
@@ -716,44 +669,19 @@ function refreshLabels(){
   lines.setProperty('--trace-width',(Math.min(6.3,3.2+z*3.1)/z).toFixed(2)+'px');
   lines.setProperty('--dash-unit',Math.max(1,.46/z).toFixed(2)+'px');
  }
- const stripe=Math.min(16,Math.max(4,Math.round(3.8/z)));
- if(stripe!==lastStripe&&z>=.255){
-  $('#nodes').style.setProperty('--stripe',stripe+'px');lastStripe=stripe;
- }
- const level=z<.345 ? .385 : Math.round((motion?.level??readableLevel(z))*100)/100;
- sky.classList.toggle('initials',z<.185);
- sky.classList.toggle('family-view',z<.345);
- sky.classList.toggle('names-only',z>=.185&&z<.375);
- if(z<.345||level===lastDetailScale)return;
- lastDetailScale=level;
- const detail=ramp(.769,.81,level),photo=ramp(.426,.47,level);
- const spread=ramp(.71,.635,level),stack=ramp(.769,.707,level),grow=ramp(.635,.47,level);
- const alone=ramp(.345,.296,level),more=ramp(.345,.385,level);
- ink.setProperty('--details',detail.toFixed(3));
- ink.setProperty('--photo',photo.toFixed(3));
- ink.setProperty('--additional',more.toFixed(3));
- sky.classList.toggle('simple',detail<.1);
- const animate=motion&&Math.abs(z-motion.target)>.0001;
- const right=viewW+cardW*z,bottom=viewH+cardW*z;
- for(const {pic,parts,point} of labelPoses){
-  if(animate&&point){
-   const x=point.x*z+tx,y=point.y*z+ty;
-   if(x<-cardW*z||x>right||y<-cardW*z||y>bottom)continue;
-  }
-  pose(pic,rest,pic.near,spread);
-  for(let i=0;i<parts.length;i++){
-   const t=parts[i];
-   if(level>.635)pose(t,rest,t.near,spread,stack);
-   else if(level>.47)pose(t,t.near,t.mid,grow);
-   else if(!i&&level<.345)pose(t,t.far,t.solo,alone);
-   else pose(t,t.mid,t.far,ramp(.435,.39,level))
-  }
- }
+ const next=z<.185?0:z<.345?1:z<.375?2:z<.76?3:4;
+ if(next===labelMode)return;
+ labelMode=next;
+ sky.classList.toggle('initials',next===0);
+ sky.classList.toggle('family-view',next<=1);
+ sky.classList.toggle('names-only',next===1||next===2);
+ sky.classList.toggle('reading',next===3);
+ sky.classList.toggle('simple',next<4);
 }
 
 function cardText(p){
  const subtitle=[p.occupation,p.caption].filter(Boolean).join(" · "),years=[p.memorial?life(p):dates(p),p.memorial].filter(Boolean).join(' · ');
- const identity=zoomName(p)+(p.hypothesis?'<span class="approx" title="'+esc(p.hypothesis)+'">?</span>':p.reconstructed?'<span class="approx" title="Имя восстановлено по семейным сведениям">≈</span>':'');
+ const identity=zoomName(p)+(p.hypothesis?'<span class="approx" title="'+esc(p.hypothesis)+'">?</span>':p.reconstructed?'<span class="approx" title="'+esc(p.reconstructed)+'">≈</span>':'');
  return identity+(missingMiddle(p)?'<span class="missing">(отчество неизвестно)</span>':'')+(subtitle?'<span class="work">'+esc(subtitle)+'</span>':'')+(years?'<small>'+esc(years)+'</small>':'');
 
 }
@@ -1383,7 +1311,7 @@ const reduceZoom=window.matchMedia('(prefers-reduced-motion: reduce)');
 let motion=null;
 function stopZoom(){
  sky.classList.remove('zooming');
- if(motion){cancelAnimationFrame(motion.frame);motion=null;lastDetailScale=0;refreshLabels()}
+ if(motion){cancelAnimationFrame(motion.frame);motion=null;refreshLabels()}
 }
 function stepZoom(time){
  const q=motion;if(!q)return;
@@ -1392,10 +1320,8 @@ function stepZoom(time){
  const diff=Math.log(q.target/z);
  const done=Math.abs(diff)<.0008||time-q.started>340;
  const next=done?q.target:z*Math.exp(diff*(1-Math.exp(-dt/59)));
- const to=readableLevel(next);
- q.level=done||next<.345?to:blend(q.level,to,1-Math.exp(-dt/58));
  zoom(next,q.x,q.y);
- if(done){sky.classList.remove('zooming');motion=null;lastDetailScale=0;refreshLabels()}
+ if(done){sky.classList.remove('zooming');motion=null;refreshLabels()}
  else q.frame=requestAnimationFrame(stepZoom)
 }
 function smoothZoom(value,x=sky.clientWidth/2,y=sky.clientHeight/2){
@@ -1405,7 +1331,7 @@ function smoothZoom(value,x=sky.clientWidth/2,y=sky.clientHeight/2){
  if(!motion){
   peek(null);
   sky.classList.add('zooming');
-  motion={level:readableLevel(z),tick:now,frame:requestAnimationFrame(stepZoom)}
+  motion={tick:now,frame:requestAnimationFrame(stepZoom)}
  }
  Object.assign(motion,{target,x,y,started:now})
 }

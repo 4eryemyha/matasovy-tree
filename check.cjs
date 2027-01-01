@@ -6,6 +6,9 @@ let src=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(t=>t[1]).join('\
 const make=()=>({dataset:{},children:[],append(){},insertAdjacentHTML(){},remove(){},lastElementChild:{},close(){},showModal(){},hidden:false,addEventListener(){},setAttribute(){},style:{setProperty(){}},clientWidth:1920,clientHeight:812,classList:{add(){},remove(){},toggle(){},contains(){return false}}});
 let tags=new Map,env={console,assert,window:{matchMedia(){return {}}},document:{body:make(),createElement:make,querySelector(q){if(!tags.has(q))tags.set(q,make());return tags.get(q)},querySelectorAll:()=>[],addEventListener(){}}};
 vm.runInNewContext(src+`
+for(const [scale,expected] of [[.18,0],[.19,1],[.27,1],[.32,1],[.35,2],[.37,2],[.38,3],[.75,3],[.76,4],[1.5,4],[.27,1]]){
+ z=scale;refreshLabels();assert.equal(labelMode,expected);
+}
 assert.equal([-2,0,1,4,8,9,10].map(generationLabel).join(' '),'−II 0 +I +IV +VIII +IX +X');
 {
  const rail=$('#generation'),guides=$('#guides');
