@@ -379,6 +379,10 @@ main .bottom{left:max(3.3%,calc(var(--ruler) + 12px));z-index:4}
  main .intro #branches{top:auto;bottom:6px;left:12px;transform:none}
  main .bottom{left:6px}
 }
+@media(max-width:385px){
+ .mode button{flex-direction:column;gap:1px;line-height:1.15;min-width:50px}
+ .mode b{padding:1px 5px}
+}
 
 /* Hover changes only the opacity of each branch. */
 #sky .node,#sky .knot{transition:opacity .32s cubic-bezier(.35,0,.4,1)}
@@ -1524,10 +1528,10 @@ function trace(id){
  for(let s of steps)if(s.f.c.includes(s.from)&&s.f.c.includes(s.to))
   pts.push({x:pos(s.from).x,y:s.f.rail});
  const xx=pts.map(p=>p.x),yy=pts.map(p=>p.y);
- let w=sky.clientWidth,h=sky.clientHeight,top=10,bottom=12;
+ const {left,top,w,h}=treeViewport();
  const hh=Math.max(...pts.map(t=>t.h||0),cardH);
- z=clamp(Math.min(1.13,(w-54)/(Math.max(...xx)-Math.min(...xx)+cardW),(h-top-bottom)/(Math.max(...yy)-Math.min(...yy)+hh+18)));
- tx=w/2-mid(xx)*z;ty=(h+top-bottom)/2-mid(yy)*z;paint()
+ z=clamp(Math.min(1.13,(w-16)/(Math.max(...xx)-Math.min(...xx)+cardW),(h-12)/(Math.max(...yy)-Math.min(...yy)+hh+18)));
+ tx=left+w/2-mid(xx)*z;ty=top+h/2-mid(yy)*z;paint()
 }
 function togglePath(){
  if(choosing||activeTrail){resetTrail();fit(true);return}
@@ -1542,7 +1546,7 @@ function rememberView(){
   const distance=q=>Math.hypot(q.x*z+tx-w/2,q.y*z+ty-h/2);
   return distance(a[1])<=distance(b[1])?a:b
  });
- branchViews.push({archView,root,mode,z,anchor,x:(p.x*z+tx)/w,y:(p.y*z+ty)/h,trail:activeTrail});
+ branchViews.push({archView,root,mode,z,anchor,x:(p.x*z+tx)/w,y:(p.y*z+ty)/h,trail:activeTrail,overview:lastOverview,w,h});
  if(branchViews.length>24)branchViews.splice(1,1);
 }
 function returnView(home=false){
@@ -1552,6 +1556,10 @@ function returnView(home=false){
  if(!v){archView=false;root=db.start;mode='all';draw();fit(true);return}
  archView=v.archView;root=v.root;mode=v.mode;draw();
  if(v.trail)trace(v.trail);
+ if(v.w!==sky.clientWidth||v.h!==sky.clientHeight){
+  if(v.trail)return;
+  if(v.overview){fit();return}
+ }
  stopZoom();
  const p=pos(v.anchor);
  if(!p){fit(true);return}
@@ -1578,7 +1586,7 @@ const scenes={
 function visitScene(key){
  if(D.open)dismiss();
  rememberView();archView=['archip','ivans'].includes(key);root=archView?'I107':key==='zem'?'I176':db.start;mode='all';draw();
- const w=sky.clientWidth,h=sky.clientHeight;
+ const {left,top:inset,w,h}=treeViewport();
  let points=scenes[key].map(pos).filter(Boolean);
  const width=pts=>Math.max(...pts.map(q=>q.x))-Math.min(...pts.map(q=>q.x))+cardW+80;
  // At phone widths start on the two people named by the shortcut.
@@ -1588,7 +1596,7 @@ function visitScene(key){
  }
  const top=Math.min(...points.map(q=>q.y-q.h/2)),bottom=Math.max(...points.map(q=>q.y+q.h/2));
  z=clamp(Math.min(.94,(w-84)/width(points),(h-24)/(bottom-top+50)));
- tx=w/2-mid(points.map(q=>q.x))*z;ty=h/2-(top+bottom)*z/2;paint();
+ tx=left+w/2-mid(points.map(q=>q.x))*z;ty=inset+h/2-(top+bottom)*z/2;paint();
 }
 function branchMenu(){
  const jump=(id,title,sub)=>'<button class="row branch-choice" data-visit="'+id+'">'+avatar(by(id))+'<span><strong>'+esc(title)+'</strong><small>'+esc(sub)+'</small></span>'+icon('more')+'</button>';
@@ -1780,17 +1788,31 @@ sky.addEventListener('pointermove',e=>{
 });
 sky.addEventListener('pointerleave',()=>{guideY=null;if(guidePerson||hoverFrame)peek(null);else scalePaint()});
 let lastOverview=null,lastPercent='',dragFrame=0;
+// The ruler, floating buttons and (on small screens) path bar cover the canvas.
+function treeViewport(){
+ const left=$('#generation').offsetWidth||0,bar=$('#lineage'),tools=$('.bottom');
+ const top=bar.hidden?0:Math.max(0,(bar.offsetTop+bar.offsetHeight-sky.offsetTop)||0);
+ const bottom=tools.offsetHeight?Math.min(sky.clientHeight,tools.offsetTop-sky.offsetTop):sky.clientHeight;
+ return {left,top,w:Math.max(1,sky.clientWidth-left),h:Math.max(1,bottom-top)};
+}
+function overviewScale({w,h}){
+ return Math.min(Math.max(1,w-16)/(bb.x2-bb.x1),Math.max(1,h-12)/(bb.y2-bb.y1),1.1);
+}
+function inOverview(){
+ if(z>=.83||(bb.x2-bb.x1)*z>sky.clientWidth+1||(bb.y2-bb.y1)*z>sky.clientHeight+1)return false;
+ const {left,top,w,h}=treeViewport();
+ return tx+bb.x1*z>=left-1&&tx+bb.x2*z<=left+w+1&&ty+bb.y1*z>=top-1&&ty+bb.y2*z<=top+h+1;
+}
 function queuePaint(){
  if(!dragFrame)dragFrame=requestAnimationFrame(()=>{dragFrame=0;paint()});
 }
 function paint(){
- const w=sky.clientWidth,h=sky.clientHeight;
+ const overview=inOverview();
  scalePaint();
  refreshLabels();
  sky.classList.toggle('compact',z<.79);
  sky.classList.toggle('tiny',z<.53);
 
- const overview=z<.83&&z*(bb.x2-bb.x1)<=w+1&&z*(bb.y2-bb.y1)<=h+1;
  if(overview!==lastOverview){
  lastOverview=overview;
  sky.classList.toggle('overview',overview);
@@ -1803,17 +1825,21 @@ function paint(){
  const percent=Math.round(100*z)+'%';
  if(percent!==lastPercent){lastPercent=percent;$('#scale').textContent=percent}
 }
-const clamp=v=>Math.min(2.5,Math.max(Math.min(.09,(sky.clientWidth-10)/(bb.x2-bb.x1)),v));
+const clamp=v=>v>=.09?Math.min(2.5,v):Math.max(Math.min(.09,overviewScale(treeViewport())),v);
 function zoom(v,x=sky.clientWidth/2,y=sky.clientHeight/2,defer=false){
  let nz=clamp(v);tx=x-(x-tx)*nz/z;ty=y-(y-ty)*nz/z;z=nz;if(defer)queuePaint();else paint()
 }
 function fit(open=false){
  stopZoom();
- const w=sky.clientWidth,h=sky.clientHeight,focus=pos(root);
- const auto=clamp(Math.min((w-80)/(bb.x2-bb.x1),(h-8)/(bb.y2-bb.y1),1.1));
+ const view=treeViewport(),{left,top:inset,w,h}=view,focus=pos(root);
+ const auto=overviewScale(view);
  const scale=w<=600?.86:.81;
  z=auto;
  let top=bb.y1,bottom=bb.y2;
+ if(open&&h<(focus.h+42)*scale){
+  z=Math.min(scale,Math.max(1,h-12)/focus.h);
+  tx=left+w/2-focus.x*z;ty=inset+h/2-focus.y*z;paint();return;
+ }
  const fork=[...positions.entries()].filter(([id,t])=>t.row===-2&&kin.up.has(id));
  if(open&&w>=900&&root===db.start&&fork.length===4){
   const extent=Math.max(...fork.map(([,p])=>Math.abs(p.x)))+cardW/2+54;
@@ -1821,12 +1847,12 @@ function fit(open=false){
   if(mode==='all'&&2*extent*z>w){
    const parent=pos(parents(root)[0]);
    z=Math.min(.91,Math.max(.35,(h-70)/(bb.y2-parent.y+parent.h/2)));
-   tx=w/2;ty=(h-(parent.y-parent.h/2+bb.y2)*z)/2;paint();return;
+   tx=left+w/2;ty=inset+(h-(parent.y-parent.h/2+bb.y2)*z)/2;paint();return;
   }
-  const high=Math.min(...[...positions.values()].filter(q=>q.y>=bb.y1&&
+  const high=Math.min(focus.y-focus.h/2,...[...positions.values()].filter(q=>q.y>=bb.y1&&
       (bb.y2-q.y+q.h/2+24)*z<=h).map(q=>q.y-q.h/2));
-  tx=w/2;
-  ty=h/2-(high+bb.y2)*z/2;
+  tx=left+w/2;
+  ty=inset+h/2-(high+bb.y2)*z/2;
   paint();return
  }
  if(open&&auto<scale){
@@ -1854,7 +1880,8 @@ function fit(open=false){
    tx=Math.min(Math.max(tx,-l*z),w-r*z)
   }
  }
- ty=h/2-(top+bottom)*z/2;
+ tx+=left;
+ ty=inset+h/2-(top+bottom)*z/2;
  paint()
 }
 function center(id,level=1){
@@ -1928,7 +1955,7 @@ let canvasWidth=sky.clientWidth,canvasHeight=sky.clientHeight;
 window.onresize=()=>{
  const w=sky.clientWidth,h=sky.clientHeight;
  if(w===canvasWidth&&h===canvasHeight)return;
- const trail=activeTrail;
+ const trail=activeTrail,overview=lastOverview;
  const nearest=[...positions].reduce((a,b)=>{
   const distance=p=>Math.hypot(p.x*z+tx-canvasWidth/2,p.y*z+ty-canvasHeight/2);
   return distance(a[1])<=distance(b[1])?a:b;
@@ -1936,6 +1963,7 @@ window.onresize=()=>{
  const [id,p]=nearest,x=(p.x*z+tx-canvasWidth/2)/cardW,y=(p.y*z+ty-canvasHeight/2)/p.h;
  canvasWidth=w;canvasHeight=h;draw();
  if(trail){trace(trail);return}
+ if(overview){fit();return}
  z=clamp(z);tx=w/2+cardW*x-pos(id).x*z;ty=h/2+pos(id).h*y-pos(id).y*z;paint();
 };
 function pointed(target){return target?.closest?.('.node')?.dataset.id||null}
@@ -2017,16 +2045,15 @@ let heightFrame=0;
 function adjustHeight(){
  heightFrame=0;
  stopZoom();
+ const overview=lastOverview;
  const center=sky.clientHeight/2;
  const anchor=[...positions.values()].reduce((a,b)=>Math.abs(ty+a.y*z-center)<=Math.abs(ty+b.y*z-center)?a:b);
  const before=anchor.y;
  arrangeRows(anchor.h,$$('#nodes .node'));
  ty+=(before-anchor.y)*z;
  prepareScale();wires();
- if(activeTrail){
-  const steps=routeTo(activeTrail);
-  light(new Set([root,...steps.map(s=>s.to)]),new Set(),steps);
- }
+ if(activeTrail){trace(activeTrail);return}
+ if(overview){fit();return}
  paint();
 }
 function updateHeight(key,value){

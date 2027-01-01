@@ -46,6 +46,26 @@ assert.equal([-2,0,1,4,8,9,10].map(generationLabel).join(' '),'−II 0 +I +IV +V
  }
  [sky.clientWidth,sky.clientHeight]=before;
 }
+// Fit and zoom use the same usable area, including landscape phone layouts.
+{
+ const rail=$('#generation'),tools=$('.bottom');
+ const before=[sky.clientWidth,sky.clientHeight];
+ for(const [w,h] of [[320,406],[844,250],[1920,766]]){
+  sky.clientWidth=w;sky.clientHeight=h;sky.offsetTop=80;
+  rail.offsetWidth=w<=680?31:44;
+  tools.offsetHeight=44;tools.offsetTop=sky.offsetTop+h-64;
+  for(const m of ['all','line']){
+   showMode(m);fit();
+   assert(inOverview());
+   assert(tx+z*bb.x1>=rail.offsetWidth&&tx+z*bb.x2<=w);
+   assert(ty+z*bb.y1>=0&&ty+z*bb.y2<=h-64);
+   const fitted=z;zoom(z);assert.equal(z,fitted);
+   tx+=w;paint();assert(!inOverview());assert.equal($('#fitLabel').textContent,'Обзор');
+  }
+ }
+ delete rail.offsetWidth;delete tools.offsetHeight;delete tools.offsetTop;delete sky.offsetTop;
+ [sky.clientWidth,sky.clientHeight]=before;
+}
 let cnt=0; for(let p of db.people){
  root=p.id;
  for(let m of ['all','line']){
