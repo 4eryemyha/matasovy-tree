@@ -443,13 +443,17 @@ function layout(){
   run(at(169)-.85,[208,209]);
   run(at(165)-1.75,[204,205,162,161]);
   run(at(161)-2.3,[163,164]);run(at(161),[68,159]);
-  run(middle(68,159),[160,174,210]);
+  run(middle(68,159),[160,174,210,239]);
   const isay=at(159)+.32;
   run(isay,[180,222,178,179,181]);
   run(middle(180,181)-.5,[176,177]);
   // Use Irina's left boundary at every level of the Zemlyakov branch.
-  for(const [child,pair] of [[176,[175,227]],[175,[223,224]],[223,[225,226]]])
-   run(Math.max(isay,at(child)-.5),pair);
+  run(at(176)-.5,[175,227,229,230,231,228]);
+  run(middle(175,228)-.5,[223,224]);
+  run(at(223)-.5,[225,226]);
+  run(at(228)-1,[232]);run(at(228)+1,[233]);
+  run(at(232),[234]);run(at(233)-.5,[235,236]);
+  run(at(234)-.5,[237,238]);
   // Fit each household, including a partner, between the first child
   // and the far end of the rail. Recompute the span on family updates.
   const households=children('I37').filter(i=>i!=='I35').map(i=>
@@ -1086,7 +1090,7 @@ function branchMenu(){
  const jump=(id,title,sub)=>'<button class="row branch-choice" data-visit="'+id+'">'+avatar(by(id))+'<span><strong>'+esc(title)+'</strong><small>'+esc(sub)+'</small></span>'+icon('more')+'</button>';
  let html='<button class="row branch-home" data-go="returnHome">'+icon('back')+(branchViews.length?'К моей ветке · прежний вид':'К началу дерева')+'</button>';
  if(branchViews.length>1)html+='<button class="row" data-go="backView">'+icon('back')+'На шаг назад</button>';
- html+='<h3>Отдельные деревья</h3><div class="scene-list"><button data-go="archip">Архип и Арина · семья и предки</button><button data-visit="I211">Земляковы · семья Афанасия</button><button data-visit="I133">Иван Игнатович · запись 1822 года</button></div><h3>На основном дереве</h3>'+
+ html+='<h3>Отдельные деревья</h3><div class="scene-list"><button data-go="archip">Архип и Арина · семья и предки</button><button data-visit="I211">Земляковы · семья Афанасия</button><button data-visit="I244">Козловы · версия об Улите</button><button data-visit="I133">Иван Игнатович · запись 1822 года</button></div><h3>На основном дереве</h3>'+
  '<div class="scene-list"><button data-go="babkin">Архип и Филат</button><button data-go="filat">Дети Филата</button><button data-go="children">Девять детей Бабкиных</button><button data-go="alimov">Алимовы и Глазуновы</button><button data-go="zem">Земляковы · родители Ирины</button></div>'+
  '<p class="minor">Прямые предки выделены зелёной рамкой. Пунктир с вопросом отмечает предполагаемое родство. Связь с отчимом подписана отдельно.</p>'+
  '<h3>Бабкины · Осинов Куст</h3>'+
@@ -1114,6 +1118,8 @@ function branchMenu(){
  jump('I180','Исай Земляков и Екатерина','Родители Ирины · семейная версия')+
  jump('I175','Герасим и Ирина','Ирина — вероятная мать Савелия')+
  jump('I223','Михаил и Улита','Родители Герасима · ревизия 1795 года')+
+  jump('I228','Лаврентий Земляков','Сыновья Иван и Евтей · дворы 62 и 63')+
+  jump('I239','Ксения Старикова','Вероятная дочь Василия и Ирины · 1896 год')+
  jump('I225','Дементий и Мавра','Родители Михаила · ревизия 1782 года')+'</section>';
  dialog('Доп. деревья',html);
 }
