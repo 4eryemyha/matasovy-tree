@@ -1679,8 +1679,7 @@ function draw(){
  }
  $('#nodes').innerHTML=html;measureRows();prepareScale();prepareLabels();wires();resetTrail();
 }
-// The same generation can have several elevations. Highlight the actual
-// elevation under the pointer and keep its generation number on each tier.
+// One ruler mark per generation, including generations spanning several rows.
 let guideFrame=0,tiers=[],guidePerson=null,guideY=null,guideRow=null;
 function generationLabel(g){
  if(!g)return '0';
@@ -1703,29 +1702,72 @@ function prepareScale(){
  $('#guides').innerHTML='<i></i>'.repeat(tiers.length);
  $('#generation').innerHTML=tiers.map(({g,row})=>'<span data-tier="'+row+'"><b>'+generationLabel(g)+'</b></span>').join('');
 }
+function rulerSlots(bands,h){
+ // Keep the guide bands on the exact tree coordinates. Only the labels need
+ // extra room when the whole tree is compressed to a few pixels per row.
+ const slots=bands.map(({top,height})=>{
+  const end=Math.min(h,top+height),start=Math.max(0,top);
+  return end>start?{top:start,height:end-start}:null;
+ });
+ const visible=slots.filter(Boolean);
+ if(!visible.length)return slots;
+ const step=Math.min(19,Math.floor(h/visible.length));
+ const gap=step<15?0:2;
+ const min=Math.max(1,step-gap);
+ const room=h-gap*(visible.length-1)-min*visible.length;
+ const extra=visible.reduce((sum,s)=>sum+Math.max(0,s.height-min),0);
+ const ratio=extra?Math.min(1,room/extra):1;
+ // Merge colliding groups at their mean position, without pushing an entire
+ // column off-centre. The result is independent of the hovered generation.
+ const groups=[];
+ let offset=0;
+ for(const s of visible){
+  const mid=s.top+s.height/2;
+  s.height=min+Math.floor(Math.max(0,s.height-min)*ratio);
+  s.top=offset;
+  groups.push({sum:mid-s.height/2-offset,count:1});
+  offset+=s.height+gap;
+  while(groups.length>1){
+   const a=groups.at(-2),b=groups.at(-1);
+   if(a.sum/a.count<=b.sum/b.count)break;
+   a.sum+=b.sum;a.count+=b.count;groups.pop();
+  }
+ }
+ let i=0;
+ for(const group of groups){
+  const shift=Math.max(0,Math.min(h-offset+gap,Math.round(group.sum/group.count)));
+  for(let n=0;n<group.count;n++)visible[i++].top+=shift;
+ }
+ return slots;
+}
 function scalePaint(){
  const person=pos(guidePerson);
  const near=person?.y??(guideY==null?null:(guideY-ty)/z);
- let closest=null,last=-50;
+ let closest=null;
  const dist=t=>Math.max(0,t.top-near,near-t.y);
  if(near!=null)for(const t of tiers)if(closest===null||dist(t)<dist(closest))closest=t;
  if(guideRow!==null)closest=tiers.find(t=>t.row===guideRow);
  const marks=$('#generation').children;
  const viewportH=sky.clientHeight;
- const coord=t=>Math.round(ty+z*(t.top+t.y)/2);
+ const bands=tiers.map(t=>{
+  const top=Math.round(ty+z*t.top);
+  return {top,height:Math.max(2,Math.round(ty+z*t.y)-top)};
+ });
+ const slots=rulerSlots(bands,viewportH);
  const guides=$('#guides');
 
  for(const [i,t] of tiers.entries()){
   const el=marks[i];if(!el)continue;
-  const y=coord(t),active=t===closest;
-  const top=Math.round(ty+z*t.top),height=Math.max(2,Math.round(ty+z*t.y)-top);
-  el.hidden=!active&&(y-last<27||closest&&Math.abs(y-coord(closest))<27);
-  if(!el.hidden)last=y;
+  const active=t===closest,slot=slots[i];
+  const {top,height}=bands[i];
+  el.hidden=!slot;
   const cls=active?'lit':t.g===0?'base':'';
   if(el.className!==cls)el.className=cls;
-  el.style.height=height+'px';
-  el.style.transform='translateY('+top+'px)';
-  if(el.firstElementChild)el.firstElementChild.style.top=Math.min(Math.max(height/2,15-top),Math.max(12,Math.min(height-12,viewportH-top-15)))+'px';
+  if(slot){
+   el.style.height=slot.height+'px';
+   el.style.transform='translateY('+slot.top+'px)';
+   if(el.firstElementChild)el.firstElementChild.style.top='50%';
+  }
   const band=guides.children[i];
   if(band){
    band.style.top=top+'px';band.style.height=height+'px';

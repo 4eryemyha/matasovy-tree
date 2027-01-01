@@ -7,6 +7,42 @@ const make=()=>({dataset:{},children:[],append(){},insertAdjacentHTML(){},remove
 let tags=new Map,env={console,assert,window:{matchMedia(){return {}}},document:{body:make(),createElement:make,querySelector(q){if(!tags.has(q))tags.set(q,make());return tags.get(q)},querySelectorAll:()=>[],addEventListener(){}}};
 vm.runInNewContext(src+`
 assert.equal([-2,0,1,4,8,9,10].map(generationLabel).join(' '),'−II 0 +I +IV +VIII +IX +X');
+{
+ const rail=$('#generation'),guides=$('#guides');
+ const before=[sky.clientWidth,sky.clientHeight];
+ for(const [w,h] of [[320,568],[768,280],[1280,640],[1920,812],[3440,1220]]){
+  sky.clientWidth=w;sky.clientHeight=h;
+  for(const m of ['all','line']){
+   root=db.start;showMode(m);fit();
+   rail.children=tiers.map(()=>document.createElement('span'));guides.children=tiers.map(()=>document.createElement('i'));
+   const fitY=ty,fitZ=z;
+   for(const scale of [clamp(0),fitZ,.09,.38,1.5]){
+    z=scale;
+    for(const dy of [0,-h/2,h/2]){
+     ty=h/2+(fitY-h/2)*z/fitZ+dy;
+     const visible=[];
+     guideRow=null;scalePaint();
+     let edge=0;
+     for(const [i,t] of tiers.entries()){
+      const el=rail.children[i],top=Math.round(ty+z*t.top),bottom=Math.round(ty+z*t.y);
+      assert.equal(el.hidden,top>=h||bottom<=0);
+      if(el.hidden)continue;
+      const y=parseInt(el.style.transform.slice(11)),size=parseInt(el.style.height);
+      assert(y>=edge&&size>=14&&y+size<=h,'ruler overlap or clipped label at '+w);
+      assert.equal(guides.children[i].style.top,top+'px');
+      edge=y+size;visible.push(i);
+     }
+     if(dy===0&&scale===fitZ)assert.equal(visible.length,tiers.length);
+     const marks=()=>rail.children.map(el=>[el.hidden,el.style.transform,el.style.height]);
+     const original=marks();
+     for(const i of visible){guideRow=tiers[i].row;scalePaint();assert.deepEqual(marks(),original)}
+    }
+   }
+   rail.children=[];guides.children=[];guideRow=null;
+  }
+ }
+ [sky.clientWidth,sky.clientHeight]=before;
+}
 let cnt=0; for(let p of db.people){
  root=p.id;
  for(let m of ['all','line']){
