@@ -114,7 +114,7 @@ assert(!classify('I159').up.has('I211'));
 assert.equal(parents('I159').join(','),'I180,I222');
 assert.equal(parents('I180').join(','),'I176,I177');
 assert.equal(parents('I176').join(','),'I175,I227');
-assert(possibleParent('I227','I176')&&!possibleParent('I175','I176'));
+assert(!possibleParent('I227','I176')&&!possibleParent('I175','I176'));
 assert.equal(parents('I175').join(','),'I223,I224');
 assert.equal(parents('I223').join(','),'I225,I226');
 assert.equal(parents('I228').join(','),'I223,I224');
@@ -133,7 +133,11 @@ assert.equal(parents('I174').join(','),'I68,I159');
 assert.equal(parents('I173').join(','),'I111');
 for(const i of [111,112,113,127,128,172])assert.equal(parents('I'+i).join(','),'I107,I108');
 assert(!classify('I67').up.has('I133'));
-assert(classify(root).tentative.has('I68'));
+assert.equal(parents('I62').join(','),'I68,I159');
+assert.equal(by('I62').maiden,'Старикова');
+for(const i of ['I62','I68','I159','I175','I176','I227']){
+ assert(!by(i).hypothesis && classify(root).up.has(i) && !classify(root).tentative.has(i),i);
+}
 assert(!classify(root).up.has('I107'));
 for(const i of ['I109','I116','I123'])assert(parents(i).includes('I131'));
 const childrenSeen=new Set();
