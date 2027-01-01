@@ -446,7 +446,10 @@ function layout(){
   run(middle(68,159),[160,174,210]);
   const isay=at(159)+.32;
   run(isay,[180,222,178,179,181]);
-  run(middle(180,181)-.5,[176,177]);run(at(176),[175]);
+  run(middle(180,181)-.5,[176,177]);
+  // Use Irina's left boundary at every level of the Zemlyakov branch.
+  for(const [child,pair] of [[176,[175,227]],[175,[223,224]],[223,[225,226]]])
+   run(Math.max(isay,at(child)-.5),pair);
   // Fit each household, including a partner, between the first child
   // and the far end of the rail. Recompute the span on family updates.
   const households=children('I37').filter(i=>i!=='I35').map(i=>
@@ -1056,7 +1059,7 @@ function visitBranch(id){
 // These shortcuts only move the camera. The complete canvas stays intact.
 const scenes={
  foma:['I182','I183','I168','I190','I196','I167','I202'],
- zem:['I175','I176','I177','I178','I179','I180','I181','I222','I159'],
+ zem:['I225','I226','I223','I224','I175','I227','I176','I177','I178','I179','I180','I181','I222','I159'],
  ivans:['I116','I122','I109','I107'],
  archip:['I107','I108','I109','I110','I111','I112','I113','I127','I128','I172'],
  babkin:['I107','I108','I171','I67','I104','I105','I106','I103'],
@@ -1106,7 +1109,12 @@ function branchMenu(){
  '<section class="kin-lead"><strong>Стариковы · Старяковы</strong><p>В метриках Александры и Василия мать записана как Параскева Васильева. Василий Стариков и Ирина Землякова обвенчались в 1889 году. Их родство с Прасковьей пока не установлено.</p>'+
  jump('I62','Прасковья · жена Ивана','Девичья фамилия требует сверки')+
  jump('I68','Василий и Ирина','Венчание № 39 в 1889 году')+
- jump('I180','Исай Земляков и Екатерина','Родители Ирины · семейная версия')+jump('I165','Филипп Никифорович','Дмитрий в ревизиях 1850 и 1858 годов.')+'</section>';
+ jump('I165','Филипп Никифорович','Дмитрий в ревизиях 1850 и 1858 годов.')+'</section>'+
+ '<section class="kin-lead"><strong>Земляковы · семья Ирины Исаевны</strong>'+
+ jump('I180','Исай Земляков и Екатерина','Родители Ирины · семейная версия')+
+ jump('I175','Герасим и Ирина','Ирина — вероятная мать Савелия')+
+ jump('I223','Михаил и Улита','Родители Герасима · ревизия 1795 года')+
+ jump('I225','Дементий и Мавра','Родители Михаила · ревизия 1782 года')+'</section>';
  dialog('Доп. деревья',html);
 }
 

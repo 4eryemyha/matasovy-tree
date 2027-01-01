@@ -77,6 +77,14 @@ assert.equal(parents('I214').join(','),'I211,I212');
 assert(!classify('I159').up.has('I211'));
 assert.equal(parents('I159').join(','),'I180,I222');
 assert.equal(parents('I180').join(','),'I176,I177');
+assert.equal(parents('I176').join(','),'I175,I227');
+assert(possibleParent('I227','I176')&&!possibleParent('I175','I176'));
+assert.equal(parents('I175').join(','),'I223,I224');
+assert.equal(parents('I223').join(','),'I225,I226');
+for(const i of ['I223','I224','I225','I226','I227']){
+ assert(classify('I159','line').up.has(i));
+ assert(!classify('I171','line').up.has(i));
+}
 assert(!db.people.some(p=>p.id==='I170'));
 assert.equal(parents('I161').join(','),'I165,I166');
 assert(!possibleParent('I165','I161'));
@@ -190,7 +198,7 @@ for(const w of [320,390,600,768,1920]){
     const rail=rails.find(a=>a.p.includes(id));
     assert(Math.abs(rail.x-mid(rail.c.map(i=>pos(i).x)))<=.51,'Центр скобки '+id+' / '+w);
    }
-   assert.equal(positions.size,200);
+   assert.equal(positions.size,205);
    const filatRails=rails.filter(a=>a.p.includes('I67'));
    assert.equal(filatRails.length,2);
    assert.equal(filatRails[0].rail,filatRails[1].rail);
