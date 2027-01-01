@@ -251,8 +251,9 @@ main:has(.whole) .sprig{opacity:.23}
 #sky.simple:not(.family-view) #nodes .short-name b{font-size:var(--small-name,32px)}
 
 @media(max-width:600px){
+ #sky #nodes.measuring .node .person{border-width:2px}
  #sky.simple:not(.family-view) #nodes :is(.short-name,.read-name){inset:68px 8px 8px;text-align:center;align-items:center}
- #sky.simple:not(.family-view) #nodes .portrait{position:absolute;top:12px;width:48px;height:48px}
+ #sky.simple:not(.family-view) #nodes:not(.measuring) .portrait{position:absolute;top:12px;width:48px;height:48px}
 }
 @media(prefers-reduced-motion:no-preference){
  #sky:not(.simple) #nodes .txt :is(small,.work,.missing){animation:detailIn .16s ease-out}
@@ -1227,14 +1228,18 @@ function cardText(p){
 }
 // Include people outside the current view so switching modes never changes the card size.
 function measureRows(){
+ // Measure the full card even if the current zoom uses a compact overlay.
+ const nodes=$('#nodes');
  const cards=$$('#nodes .node');
  const test=document.createElement('div');
  test.setAttribute('aria-hidden','true');test.style.visibility='hidden';
  test.innerHTML=db.people.filter(t=>!positions.has(t.id)).map(t=>'<div class="node'+(!t.given&&!t.surname?' unknown':'')+'"><button class="person" disabled><span class="portrait"></span><span class="txt">'+cardText(t)+'</span></button></div>').join('');
- $('#nodes').append(test);
+ nodes.classList.add('measuring');
+ nodes.append(test);
  const tallest=Math.max(cardH,...[...cards,...test.children].map(el=>el.offsetHeight));
  const h=Math.ceil(tallest/2)*2;
  test.remove();
+ nodes.classList.remove('measuring');
  arrangeRows(h,cards);
 }
 function arrangeRows(h,cards){

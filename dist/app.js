@@ -687,14 +687,18 @@ function cardText(p){
 }
 // Include people outside the current view so switching modes never changes the card size.
 function measureRows(){
+ // Measure the full card even if the current zoom uses a compact overlay.
+ const nodes=$('#nodes');
  const cards=$$('#nodes .node');
  const test=document.createElement('div');
  test.setAttribute('aria-hidden','true');test.style.visibility='hidden';
  test.innerHTML=db.people.filter(t=>!positions.has(t.id)).map(t=>'<div class="node'+(!t.given&&!t.surname?' unknown':'')+'"><button class="person" disabled><span class="portrait"></span><span class="txt">'+cardText(t)+'</span></button></div>').join('');
- $('#nodes').append(test);
+ nodes.classList.add('measuring');
+ nodes.append(test);
  const tallest=Math.max(cardH,...[...cards,...test.children].map(el=>el.offsetHeight));
  const h=Math.ceil(tallest/2)*2;
  test.remove();
+ nodes.classList.remove('measuring');
  arrangeRows(h,cards);
 }
 function arrangeRows(h,cards){

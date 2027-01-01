@@ -246,8 +246,9 @@ main:has(.whole) .sprig{opacity:.23}
 #sky.simple:not(.family-view) #nodes .short-name b{font-size:var(--small-name,32px)}
 
 @media(max-width:600px){
+ #sky #nodes.measuring .node .person{border-width:2px}
  #sky.simple:not(.family-view) #nodes :is(.short-name,.read-name){inset:68px 8px 8px;text-align:center;align-items:center}
- #sky.simple:not(.family-view) #nodes .portrait{position:absolute;top:12px;width:48px;height:48px}
+ #sky.simple:not(.family-view) #nodes:not(.measuring) .portrait{position:absolute;top:12px;width:48px;height:48px}
 }
 @media(prefers-reduced-motion:no-preference){
  #sky:not(.simple) #nodes .txt :is(small,.work,.missing){animation:detailIn .16s ease-out}
