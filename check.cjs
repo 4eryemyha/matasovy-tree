@@ -75,6 +75,9 @@ assert.equal(parents('I203').join(','),'I63');
 assert.equal(parents('I210').join(','),'I68,I159');
 assert.equal(parents('I214').join(','),'I211,I212');
 assert(!classify('I159').up.has('I211'));
+assert.equal(parents('I159').join(','),'I180,I222');
+assert.equal(parents('I180').join(','),'I176,I177');
+assert(!db.people.some(p=>p.id==='I170'));
 assert.equal(parents('I161').join(','),'I165,I166');
 assert(!possibleParent('I165','I161'));
 assert.equal(parents('I174').join(','),'I68,I159');
@@ -127,12 +130,28 @@ for(const w of [320,390,600,768,1920]){
    }
   }
   const rails=links.filter(a=>a.c.length);
+  // Separate the two families across generations, even when cards do not
+  // occupy the same row. The line view omits collateral households.
+  const sides=[['I68','I159'],['I37','I62']];
+  for(const [a,b] of sides){
+   for(const i of classify(a,m).up)if(pos(i))assert(pos(i).x<=pos(a).x+.01,'Левая граница '+a+' / '+i);
+   for(const i of classify(b,m).up)if(pos(i))assert(pos(i).x>=pos(b).x-.01,'Правая граница '+b+' / '+i);
+  }
+  if(m==='all'){
+   for(const id of scenes.zem)assert(pos(id).x>=pos('I159').x,'Земляковы '+id);
+   for(const id of [163,164,169,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,204,205,206,207,208,209]){
+    assert(pos('I'+id).x<=pos('I68').x,'Стариковы '+id);
+   }
+   for(const id of [190,196])for(const child of children('I'+id))assert(pos(child).x<pos('I187').x);
+   assert.equal(pos('I161').x,pos('I68').x);
+  }
   if(m==='line'){
    for(const f of rails)if(f.p.length===1)assert.equal(pos(f.p[0]).x,pos(f.c[0]).x,'Один родитель '+f.p);
    assert.equal(pos('I168').x,pos('I165').x);
    assert.equal(pos('I167').x,pos('I165').x);
    assert.equal(pos('I6').x+pos('I7').x,pos('I13').x+pos('I9').x);
-   assert(!pos('I170')&&pos('I107')&&pos('I168'));
+   assert(pos('I107')&&pos('I168'));
+   for(const id of ['I180','I222','I176','I177','I175'])assert(pos(id)&&kin.up.has(id),id);
    for(const [id,p] of positions)assert(!by(id).inferred);
    assert.equal(pos('I182').x,pos('I62').x);
    assert.equal(pos('I171').x,pos('I35').x);
@@ -170,7 +189,7 @@ for(const w of [320,390,600,768,1920]){
     const rail=rails.find(a=>a.p.includes(id));
     assert(Math.abs(rail.x-mid(rail.c.map(i=>pos(i).x)))<=.51,'Центр скобки '+id+' / '+w);
    }
-   assert.equal(positions.size,193);
+   assert.equal(positions.size,200);
    const filatRails=rails.filter(a=>a.p.includes('I67'));
    assert.equal(filatRails.length,2);
    assert.equal(filatRails[0].rail,filatRails[1].rail);
@@ -286,7 +305,7 @@ for(const w of [390,1280,1920,2560]){
  for(const scene of Object.keys(scenes)){
   visitScene(scene);
   assert.equal(positions.size,classify(root).related.size);
-  if(scene==='zem')assert(pos('I180')&&!pos('I170'));
+  if(scene==='zem')assert(pos('I180')&&pos('I222')&&pos('I159')&&pos(db.start));
   if(scene==='archip')assert(root==='I107'&&pos('I109')&&pos('I107')&&!pos('I67'));
   assert(Number.isFinite(tx+ty+z));
   if(w>=1280)for(const id of scenes[scene])assert(Math.abs(tx+pos(id).x*z-w/2)+cardW*z/2<w/2,scene+' '+id+' '+w);

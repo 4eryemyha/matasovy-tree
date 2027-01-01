@@ -67,8 +67,7 @@ const spacingY={base:80,turn:80,extra:80};
 // generation boundaries get the extra gap, independent of family size.
 const ordinaryGap=()=>1.22*spacingY.base;
 const rowGap=()=>ordinaryGap()+.82*spacingY.extra;
-// I170 is also reconstructed solely from Irina’s patronymic.
-const shownParents=id=>parents(id).filter(p=>!by(p).inferred&&p!=='I170');
+const shownParents=id=>parents(id).filter(p=>!by(p).inferred);
 function ancestorGrid(){
  const pitch=cardW+42,levels=[[root]],slots=new Map();
  for(let depth=0;depth<levels.length;depth++){
@@ -89,16 +88,23 @@ function ancestorGrid(){
  // Build from the oldest households down, allocating only known parents.
  positions.clear();edges=[];
  positions.set(root,{x:0,row:0});
- function branch(id,depth){
+ function branch(id,depth,bound=0){
   const pair=slots.get(id);
   if(!pair)return null;
-  const [left,right]=pair.map(p=>p&&branch(p,depth+1));
+  const half=pair.every(Boolean) ? .5 : 0;
+  // A single parent stays over the child. Apply the side limit to the
+  // next complete couple instead of moving the single-parent stem.
+  const [left,right]=pair.map((p,i)=>p&&branch(p,depth+1,half ? (slots.has(pair[1-i]) ? i*2-1 : 0) : bound));
   // The inward edge of each subtree belongs above its own partner.
   // Reserve only actual ancestors, plus a partner slot and the stepfather.
   const step=id==='I67';
-  const half=pair.every(Boolean) ? .5 : 0;
-  const dxL=half&&left&&!(left.half===0&&!right) ? -half-left.hi : -half;
-  const dxR=half&&right&&!(right.half===0&&!left) ? half-right.lo : half;
+  const inward=(tree,dir)=>dir<0?-tree.hi:-tree.lo;
+  const shift=(tree,side)=>{
+   if(!tree?.half)return 0;
+   if(half)return inward(tree,side);
+   return bound?inward(tree,bound):0;
+  };
+  const dxL=-half+shift(left,-1),dxR=half+shift(right,1);
   const lo=Math.min(-half,left?left.lo+dxL:0,right?right.lo+dxR:0);
   const hi=Math.max(step?1.5:half,right?right.hi+dxR:0,left?left.hi+dxL:0);
   return {id,pair,depth,left,right,dxL,dxR,half,step,lo,hi};
@@ -140,10 +146,6 @@ function layout(){
  sky.classList.toggle('whole',all);
  sky.style.setProperty('--card-w',cardW+'px');sky.style.setProperty('--card-h',cardH+'px');
  if(!all){ancestorGrid();return}
- if(vis.has('I175')){
-  const rows=[[-2,-.5,[175]],[-1,-.5,[176,177]],[0,-1.5,[178,179,180,181]]];
-  extraLayout(vis,rows);return;
- }
  if(archOnly.has(root)||archView&&root==="I107"){extraLayout(archIds);return}
  for(const id of archOnly)vis.delete(id);
  const pairStep=cardW+34,half=cardW/2,compact=cardW<240;
@@ -418,16 +420,27 @@ function layout(){
   const step=(husband-michael)/4;
   run(michael+step,[65,66,135],step);
   run(husband,[37,62]);
-  // The descendants of Matvey use a separate upper tier.
-  const maternal=chart.get('I62')/pitch;
-  const right=(x,list)=>run(maternal+.24+x,list);
-  right(.55,[163,164]);right(4.9,[68,159]);right(5.4,[160,174,210]);
-  right(.1,[208,209]);right(2.5,[162,161,204,205]);right(7.2,[170]);
-  right(.6,[169]);right(2,[206,207,165,166]);right(2.3,[167]);right(2.3,[168,185]);
-  right(3.8,[187,186,188]);right(6.15,[189]);
-  right(7.2,[192,193,194,195]);right(11.8,[198,199,200,201,202]);
-  right(8.7,[190,191]);right(13.8,[196,197]);
-  right(8.05,[182,183]);right(8.05,[184]);
+  // Pack Foma's two collateral households before the direct Starikov line.
+  // Reserve the entire space above Irina for her Zemlyakov ancestors.
+  const lateral=(start,father,wife)=>{
+   const kids=children('I'+father).map(id=>Number(id.slice(1)));
+   const next=strip(start,kids,1.35);
+   run(start+(kids.length-1)/2,[father,wife]);
+   return next;
+  };
+  const mainStart=lateral(lateral(at(62)+.24,190,191),196,197);
+  run(mainStart,[187,186,188,167]);
+  run(middle(187,167),[168,185]);
+  run(middle(190,168),[182,183]);run(at(182),[184]);
+  const stem=at(167);
+  run(stem-4.85,[189]);run(stem-3.5,[169,206,207,165,166]);
+  run(at(169)-.85,[208,209]);
+  run(at(165)-1.75,[204,205,162,161]);
+  run(at(161)-2.3,[163,164]);run(at(161),[68,159]);
+  run(middle(68,159),[160,174,210]);
+  const isay=at(159)+.32;
+  run(isay,[180,222,178,179,181]);
+  run(middle(180,181)-.5,[176,177]);run(at(176),[175]);
   // Fit each household, including a partner, between the first child
   // and the far end of the rail. Recompute the span on family updates.
   const households=children('I37').filter(i=>i!=='I35').map(i=>
@@ -1037,7 +1050,7 @@ function visitBranch(id){
 // These shortcuts only move the camera. The complete canvas stays intact.
 const scenes={
  foma:['I182','I183','I168','I190','I196','I167','I202'],
- zem:['I175','I176','I177','I178','I179','I180','I181'],
+ zem:['I175','I176','I177','I178','I179','I180','I181','I222','I159'],
  ivans:['I116','I122','I109','I107'],
  archip:['I107','I108','I109','I110','I111','I112','I113','I127','I128','I172'],
  babkin:['I107','I108','I171','I67','I104','I105','I106','I103'],
@@ -1053,7 +1066,7 @@ function visitScene(key){
  const width=pts=>Math.max(...pts.map(q=>q.x))-Math.min(...pts.map(q=>q.x))+cardW+80;
  // At phone widths start on the two people named by the shortcut.
  if(w<(key==='alimov'?600:980)&&(w-84)/width(points)<.345){
-  const pair={foma:['I182','I183'],zem:['I176','I177'],ivans:['I116','I122','I109'],archip:['I107','I109','I111'],babkin:['I107','I67'],children:['I37','I62'],alimov:['I10','I33','I11'],filat:['I67','I104']};
+  const pair={foma:['I182','I183'],zem:['I180','I222'],ivans:['I116','I122','I109'],archip:['I107','I109','I111'],babkin:['I107','I67'],children:['I37','I62'],alimov:['I10','I33','I11'],filat:['I67','I104']};
   points=pair[key].map(pos);
  }
  const top=Math.min(...points.map(q=>q.y-q.h/2)),bottom=Math.max(...points.map(q=>q.y+q.h/2));
@@ -1064,8 +1077,8 @@ function branchMenu(){
  const jump=(id,title,sub)=>'<button class="row branch-choice" data-visit="'+id+'">'+avatar(by(id))+'<span><strong>'+esc(title)+'</strong><small>'+esc(sub)+'</small></span>'+icon('more')+'</button>';
  let html='<button class="row branch-home" data-go="returnHome">'+icon('back')+(branchViews.length?'К моей ветке · прежний вид':'К началу дерева')+'</button>';
  if(branchViews.length>1)html+='<button class="row" data-go="backView">'+icon('back')+'На шаг назад</button>';
- html+='<h3>Отдельные деревья</h3><div class="scene-list"><button data-go="archip">Архип и Арина · семья и предки</button><button data-go="zem">Земляковы · семья Савелия</button><button data-visit="I211">Земляковы · семья Афанасия</button><button data-visit="I133">Иван Игнатович · запись 1822 года</button></div><h3>На основном дереве</h3>'+
- '<div class="scene-list"><button data-go="babkin">Архип и Филат</button><button data-go="filat">Дети Филата</button><button data-go="children">Девять детей Бабкиных</button><button data-go="alimov">Алимовы и Глазуновы</button></div>'+
+ html+='<h3>Отдельные деревья</h3><div class="scene-list"><button data-go="archip">Архип и Арина · семья и предки</button><button data-visit="I211">Земляковы · семья Афанасия</button><button data-visit="I133">Иван Игнатович · запись 1822 года</button></div><h3>На основном дереве</h3>'+
+ '<div class="scene-list"><button data-go="babkin">Архип и Филат</button><button data-go="filat">Дети Филата</button><button data-go="children">Девять детей Бабкиных</button><button data-go="alimov">Алимовы и Глазуновы</button><button data-go="zem">Земляковы · родители Ирины</button></div>'+
  '<p class="minor">Прямые предки выделены зелёной рамкой. Пунктир с вопросом отмечает предполагаемое родство. Связь с отчимом подписана отдельно.</p>'+
  '<h3>Бабкины · Осинов Куст</h3>'+
  jump('I37','Иван и Прасковья','Семья Бабкиных · начало XX века')+
@@ -1087,7 +1100,7 @@ function branchMenu(){
  '<section class="kin-lead"><strong>Стариковы · Старяковы</strong><p>В метриках Александры и Василия мать записана как Параскева Васильева. Василий Стариков и Ирина Землякова обвенчались в 1889 году. Их родство с Прасковьей пока не установлено.</p>'+
  jump('I62','Прасковья · жена Ивана','Девичья фамилия требует сверки')+
  jump('I68','Василий и Ирина','Венчание № 39 в 1889 году')+
- jump('I170','Исай Земляков','Отец Ирины · версии и крёстные')+jump('I165','Филипп Никифорович','Дмитрий в ревизиях 1850 и 1858 годов.')+'</section>';
+ jump('I180','Исай Земляков и Екатерина','Родители Ирины · семейная версия')+jump('I165','Филипп Никифорович','Дмитрий в ревизиях 1850 и 1858 годов.')+'</section>';
  dialog('Доп. деревья',html);
 }
 
