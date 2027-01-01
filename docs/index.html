@@ -943,7 +943,13 @@ function layout(){
   const east=(x,list,stride)=>run(edge+x,list,stride);
   // Each run is a household. Keep spouses close and leave a wider gap between sibling groups.
   east(5.55,[104,67]);
-  east(3.05,[217,218,219,171,108,107,220,221]);east(6.55,[216]);
+  // Ivan is the right edge of his father's household. Keep the space
+  // above Arina and Arkhip free of Ivan's collateral relatives.
+  const brothersOfIvan=children('I216').filter(id=>id!=='I171').map(id=>Number(id.slice(1)));
+  const ivanEdge=edge+6.05;
+  run(ivanEdge-brothersOfIvan.length,brothersOfIvan);
+  run(ivanEdge,[171,108,107]);
+  run(ivanEdge-brothersOfIvan.length/2,[216]);
   east(13.45,[112,113,129,111,172,127,128]);
   east(14.45,[154,114,156,115,151,150,173]);
   east(14.95,[155]);east(16.5,[157,158]);east(18.9,[152,153]);

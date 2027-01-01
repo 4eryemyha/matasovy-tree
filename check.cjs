@@ -132,7 +132,8 @@ for(const w of [320,390,600,768,1920]){
   const rails=links.filter(a=>a.c.length);
   // Separate the two families across generations, even when cards do not
   // occupy the same row. The line view omits collateral households.
-  const sides=[['I68','I159'],['I37','I62']];
+  const sides=[['I68','I159'],['I37','I62'],['I171','I108']];
+  for(const id of ['I216',...children('I216')])if(pos(id))assert(pos(id).x<=pos('I171').x,'Семья Семёна '+id);
   for(const [a,b] of sides){
    for(const i of classify(a,m).up)if(pos(i))assert(pos(i).x<=pos(a).x+.01,'Левая граница '+a+' / '+i);
    for(const i of classify(b,m).up)if(pos(i))assert(pos(i).x>=pos(b).x-.01,'Правая граница '+b+' / '+i);
