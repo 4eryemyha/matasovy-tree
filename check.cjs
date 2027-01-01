@@ -50,6 +50,10 @@ let cnt=0; for(let p of db.people){
  root=p.id;
  for(let m of ['all','line']){
   showMode(m);assert.equal(positions.size,m==='all'?kin.related.size:kin.up.size+1+Number(positions.has('I107')&&!kin.up.has('I107')&&root!=='I107'));
+  const grouped=[root,...kin.up,...kin.down,...kin.others];
+  assert.equal(grouped.length,kin.related.size,'Дубли в сводке '+root+' '+m);
+  assert.deepEqual(new Set(grouped),kin.related);
+  assert.equal(kin.direct.size,kin.up.size+kin.down.size);
   if(m==='all'&&!positions.has(db.start)){
    for(const [i,a] of positions)for(const [j,b] of positions)if(i<j){
     assert(Math.abs(a.x-b.x)>=cardW+32||Math.abs(a.y-b.y)>=(a.h+b.h)/2+32,i+' / '+j);
@@ -59,6 +63,25 @@ let cnt=0; for(let p of db.people){
  }
  profile(p.id);assert(!D.innerHTML.includes('data-edit'));dismiss();
 }
+for(const id of ['I107','I111']){
+ root=id;showMode('all');showBreakdown('all');
+ const entries=Array.from(D.innerHTML.matchAll(/data-person="(I[0-9]+)"/g),s=>s[1]);
+ assert.equal(entries.length,db.people.length);
+ assert.equal(new Set(entries).size,db.people.length);dismiss();
+ showMode('line');assert(kin.up.has('I109'));
+}
+for(const [a,b,label] of [
+ ['I62','I239','Возможная сестра'],['I239','I174','Возможный брат'],
+ ['I275','I279','Возможный брат'],['I68','I239','Возможная дочь'],
+ ['I161','I204','Сестра'],['I165','I204','Дочь'],['I166','I204','Возможная дочь']
+]){
+ root=a;showMode('all');
+ const steps=routeTo(b);assert.equal(steps.length,1);
+ assert.equal(relation(steps[0]),label);
+ assert.equal(inkRoute(steps[0].f,[a,b]).includes('wire maybe'),label.startsWith('Возмож'));
+ if(parents(b).includes(a))assert.equal(kin.tentativeDown.has(b),label.startsWith('Возмож'));
+}
+root=db.start;
 showMode('all');for(let id of db.people.filter(p=>parents(p.id).some(i=>by(i).sex==='M')).map(p=>p.id)){
  const p=by(id);
  if(p.memorial&&!p.given){assert(p.label);assert(!p.surname);continue}

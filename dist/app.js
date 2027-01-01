@@ -29,6 +29,9 @@ const coParents=(id,other)=>marriages(id).some(f=>f.coParentsOnly&&f.parents.inc
 const divorced=(id,other)=>marriages(id).some(f=>f.divorced&&f.parents.includes(other));
 const sharedSiblings=id=>ids(parents(id).flatMap(children)).filter(q=>q!==id);
 const possibleParent=(parent,child)=>by(child).possibleParent===parent||!!by(child).possibleParents?.includes(parent);
+const uncertainParent=(parent,child)=>by(parent).inferred||possibleParent(parent,child);
+// One established common parent is enough, even when the other is uncertain.
+const uncertainSiblings=(a,b)=>!parents(a).some(p=>parents(b).includes(p)&&!uncertainParent(p,a)&&!uncertainParent(p,b));
 function relatives(id){
  const pair=mates(id);
  return [['Родители',parents(id)],['Братья и сёстры',sharedSiblings(id)],
@@ -510,9 +513,7 @@ function classify(id,scope=mode){
   for(let q of found)for(let n of next(q))found.add(n);
   found.delete(id);return found
  }
- const up=walk(scope==="line"?shownParents:parents),down=walk(children),direct=new Set([...up,...down]);
- const documented=walk(q=>parents(q).filter(n=>!possibleParent(n,q)&&!by(n).inferred));
- const tentative=new Set([...up].filter(i=>!documented.has(i)));
+ const up=walk(scope==="line"?shownParents:parents),down=walk(children);
  const related=new Set([id]);
  for(let q of related){
   for(let [,ids] of relatives(q))for(let n of ids)related.add(n);
@@ -521,14 +522,22 @@ function classify(id,scope=mode){
  if(scope==='all'&&(archOnly.has(id)||archView&&id==="I107")){
   related.clear();for(const q of archIds)related.add(q);
  }else if(scope==='all')for(const q of archOnly)related.delete(q);
- for(const q of direct)if(!related.has(q))direct.delete(q);
+ // Partition this view before building its counters and lists. A person in
+ // another tree must not also appear in this view's direct relatives.
+ for(const group of [up,down])for(const q of group)if(!related.has(q))group.delete(q);
+ const direct=new Set([...up,...down]);
+ const documented=walk(q=>parents(q).filter(n=>!uncertainParent(n,q)));
+ const documentedDown=walk(q=>children(q).filter(n=>!uncertainParent(q,n)));
+ const tentative=new Set([...up].filter(i=>!documented.has(i)));
+ const tentativeDown=new Set([...down].filter(i=>!documentedDown.has(i)));
  const others=[...related].filter(q=>q!==id&&!direct.has(q));
- return {up,down,direct,others,related,tentative}
+ return {up,down,direct,others,related,tentative,tentativeDown}
 }
 function kindText(id){
  if(mode==='line'&&id==='I107'&&pos('I67')&&!kin.up.has(id)&&root!==id)return 'Отчим Филата';
  if(id===root)return 'В центре дерева';
  if(kin.tentative.has(id))return 'Возможная линия предков';
+ if(kin.tentativeDown.has(id))return 'Возможная линия потомков';
  if(kin.up.has(id))return 'Прямая линия · Предок';
  if(kin.down.has(id))return 'Прямая линия · Потомок';
  if(!kin.related.has(id))return 'Отдельная ветвь · откройте на дереве';
@@ -558,9 +567,10 @@ function showBreakdown(group){
  if(all)html+='<p class="minor">Всего в дереве '+db.people.length+' '+word(db.people.length,'человек','человека','человек')+'. С известным именем или фамилией — '+names+'. В число предков сам человек не входит.</p>';
  const guesses=db.people.filter(t=>t.inferred&&(all||(parts?kin.direct.has(t.id):kin.others.includes(t.id)))).length;
  if(guesses)html+='<p class="minor">Записей по отчеству — '+guesses+'. Они отмечены знаком «?» и требуют проверки.</p>';
- if(parts)html+=block('Прямые предки',[...kin.up].filter(i=>!kin.tentative.has(i)))+block('Возможная линия предков',[...kin.tentative])+block('Прямые потомки',[...kin.down]);
+ if(parts)html+=block('Прямые предки',[...kin.up].filter(i=>!kin.tentative.has(i)))+block('Возможная линия предков',[...kin.tentative])+
+  block('Прямые потомки',[...kin.down].filter(i=>!kin.tentativeDown.has(i)))+block('Возможная линия потомков',[...kin.tentativeDown]);
  if(others)html+=block('Другие ветви',kin.others);
- if(all)html+=block('Связь пока не указана',db.people.map(p=>p.id).filter(i=>!kin.related.has(i)));
+ if(all)html+=block('Вне текущего дерева',db.people.map(p=>p.id).filter(i=>!kin.related.has(i)));
  if(!all&&!(parts?kin.direct.size:kin.others.length))html+='<p class="minor">В этой группе пока нет записей.</p>';
  dialog(all?'Состав дерева':parts?'Прямая линия':'Другие ветви',html)
 }
@@ -831,7 +841,10 @@ function inkRoute(a,ports){
  let out='<path class="halo" d="'+d+'"/><path class="wire" d="'+d+'"/>';
  for(const id of a.c){
   if(ports&&!ports.includes(id))continue;
-  const uncertain=a.p.some(p=>possibleParent(p,id)||by(p).inferred);
+  const selected=ports&&a.p.filter(p=>ports.includes(p));
+  const uncertain=!ports?a.p.some(p=>uncertainParent(p,id)):
+   selected.length?selected.some(p=>uncertainParent(p,id)):
+   ports.some(q=>q!==id&&a.c.includes(q)&&uncertainSiblings(id,q));
   if(!uncertain||(a.coParentsOnly&&id==='I67'))continue;
   const x=tapX(a,id),top=a.rail+18,end=pos(id).y-pos(id).h/2;
   const part='M'+x+' '+top+' V'+end;
@@ -871,9 +884,9 @@ function relation(s){
  const sex=by(s.to).sex;
  if(s.f.coParentsOnly&&!child&&!startChild)return 'Связь по детям';
  if(s.f.divorced&&!child&&!startChild)return sex==='M'?'Бывший муж':'Бывшая жена';
- if(startChild&&!child&&(by(s.to).inferred||possibleParent(s.to,s.from)))return sex==='F'?'Возможная мать':'Возможный отец';
- if(child&&!startChild&&possibleParent(s.from,s.to))return sex==='F'?'Возможная дочь':'Возможный сын';
- if(child&&startChild&&(by(s.from).possibleParent||by(s.to).possibleParent))return sex==='F'?'Возможная сестра':'Возможный брат';
+ if(startChild&&!child&&uncertainParent(s.to,s.from))return sex==='F'?'Возможная мать':'Возможный отец';
+ if(child&&!startChild&&uncertainParent(s.from,s.to))return sex==='F'?'Возможная дочь':'Возможный сын';
+ if(child&&startChild&&uncertainSiblings(s.from,s.to))return sex==='F'?'Возможная сестра':'Возможный брат';
  const label=child?(startChild?['Брат','Сестра','Брат или сестра']:['Сын','Дочь','Ребёнок']):
   (startChild?['Отец','Мать','Родитель']:['Партнёр','Партнёрша','Партнёр']);
  return label[sex==='M'?0:sex==='F'?1:2]
@@ -1449,7 +1462,13 @@ function profile(id,follow=false,back=false){
  html+='<button class="row" data-go="branchMenu">'+icon('branch')+'Перейти к другой ветви</button>';
  html+=info.filter(x=>x[1]).map(([a,b])=>'<h3>'+a+'</h3><p>'+esc(b)+'</p>').join('');
  for(const [label,q] of p.extraKin||[])html+='<h3>'+esc(label)+'</h3>'+row(by(q));
- for(let [label,arr] of relatives(id))if(arr.length)html+='<h3>'+label+'</h3>'+arr.map(q=>row(by(q),possibleParent(q,id)?(by(q).sex==='F'?'Возможная мать':'Возможный отец'):possibleParent(id,q)?'Родство требует уточнения':sharedSiblings(id).includes(q)&&(by(id).possibleParent||by(q).possibleParent)?'Родство предположительное':'')).join('');
+ for(const [label,arr] of relatives(id))if(arr.length)html+='<h3>'+label+'</h3>'+arr.map(q=>{
+  let note='';
+  if(parents(id).includes(q)&&uncertainParent(q,id))note=by(q).sex==='F'?'Возможная мать':'Возможный отец';
+  else if(parents(q).includes(id)&&uncertainParent(id,q))note='Родство требует уточнения';
+  else if(sharedSiblings(id).includes(q)&&uncertainSiblings(id,q))note='Родство предположительное';
+  return row(by(q),note);
+ }).join('');
  if(p.source)html+='<h3>Источники</h3><p class="minor">'+esc(p.source)+'</p>';
  dialog('Карточка',html,previous);D.dataset.card=id
 }
