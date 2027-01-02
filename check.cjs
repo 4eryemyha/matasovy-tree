@@ -264,7 +264,11 @@ for(const w of [320,390,600,768,1920]){
   assert(wire.includes('wire-gap')&&!wire.includes('NaN'));
   assert.equal(pos('I216').y,pos('I218').y);
   const passage=Number(wire.match(/ V([-0-9.]+) Q[-0-9.]+ ([-0-9.]+)/)[2]);
-  assert(passage<pos('I218').y-pos('I218').h/2);
+  assert(passage>bb.y1 && passage<Math.min(...pts.map(([,p])=>p.y-p.h/2))-32);
+  const ascent=Number(wire.match(/ V[-0-9.]+ Q([-0-9.]+)/)[1]);
+  for(const [id,p] of positions)if(p.row<pos('I218').row){
+   for(const x of [ascent,pos('I218').x])assert(Math.abs(x-p.x)>cardW/2+12,'Общий предок, спуск над '+id);
+  }
   for(const [id,p] of positions)if(pos('I216').x<p.x&&p.x<=pos('I218').x)
    assert(Math.abs(p.y-passage)>p.h/2+12,'Общий предок, пересечение с '+id);
   for(const a of rails)if(a.right>=pos('I216').x&&a.left<=pos('I218').x)

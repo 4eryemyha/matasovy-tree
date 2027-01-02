@@ -482,7 +482,8 @@ function layout(){
   run(at(177)+1.2,[296,297,298]);
   run(middle(177,298),[218,299]);
   run(at(299)+1.4,[229,230,231,228]);
-  run(middle(175,228)-.5,[223,224]);
+  // Leave a clear approach to Prokofiy above the right-hand branch.
+  run(at(175)+.55,[223,224]);
   run(at(223)-.5,[225,226]);
   run(at(228)-1,[232]);run(at(228)+1,[233]);
   run(at(232),[234]);run(at(233)-.5,[235,236]);
@@ -749,6 +750,7 @@ function arrangeRows(h,cards){
  }
  const pts=[...positions.values()],xs=pts.map(p=>p.x);
  bb={x1:Math.min(...xs)-cardW/2-18,x2:Math.max(...xs)+cardW/2+18,y1:Math.min(...pts.map(p=>p.y-p.h/2))-14,y2:Math.max(...pts.map(p=>p.y+p.h/2))+18};
+ if(separateZemlyakovs()&&pos('I216')&&pos('I218'))bb.y1-=Math.max(60,rowGap()*.52);
 }
 const pathsHeart='M0 5S-6 1-6-2a3.3 3.3 0 016-1.6A3.3 3.3 0 016-2Q6 1 0 5Z';
 
@@ -847,16 +849,15 @@ function householdLink(a){
  return '<g class="household '+(guess?'guess':'step')+'"><title>'+title+'</title><path class="halo" d="'+d+'"/><path class="wire" d="'+d+'"/>'+
   '<g class="bond" transform="translate('+cx+' '+y+')"><rect x="'+(-w/2)+'" y="-19" width="'+w+'" height="38" rx="19"/><text y="7" text-anchor="middle">'+title+'</text></g></g>';
 }
-// Leave incoming parent rails alone. Cross only their vertical stems,
- // with a thin strip of the canvas colour so crossings never look like joins.
+// Keep the shared pedigree outside the generation bands. The right drop
+// crosses a sibling bar, so leave a small knockout there to avoid a junction.
 function sharedLink(){
  const father=pos('I216'),son=pos('I218');
- const top=son.y-son.h/2,clearance=Math.min(43,rowGap()*.27);
- const y=top-clearance,x=father.x+cardW/2,r=Math.min(16,clearance*.42);
- const turn=x+Math.min(cardW*.28,62);
+ const y=bb.y1+18,x=father.x+cardW/2,r=21;
+ const turn=x+Math.min(cardW*.32,68);
  const d='M'+x+' '+father.y+' H'+(turn-r)+' Q'+turn+' '+father.y+' '+turn+' '+(father.y-r)+
   ' V'+(y+r)+' Q'+turn+' '+y+' '+(turn+r)+' '+y+
-  ' H'+(son.x-r)+' Q'+son.x+' '+y+' '+son.x+' '+(y+r)+' V'+top;
+  ' H'+(son.x-r)+' Q'+son.x+' '+y+' '+son.x+' '+(y+r)+' V'+(son.y-son.h/2);
  return '<title>Семён Петрович Земляков → сын Прокофий → дочь Марина</title>'+
   '<path class="wire-gap" d="'+d+'"/><path class="wire" d="'+d+'"/>';
 }
@@ -1009,6 +1010,7 @@ function trace(id){
  light(selected,new Set(),steps);
  pathBar();
  const pts=[...selected].map(pos);
+ if(steps.some(s=>s.f.bridge?.kind==='shared'))pts.push({x:pos('I218').x,y:bb.y1+18});
  for(let s of steps)if(s.f.c.includes(s.from)&&s.f.c.includes(s.to))
   pts.push({x:pos(s.from).x,y:s.f.rail});
  const xx=pts.map(p=>p.x),yy=pts.map(p=>p.y);
