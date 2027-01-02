@@ -153,6 +153,19 @@ assert(parents('I67').every(p=>!possibleParent(p,'I67')));
 assert(fam('I67').coParentsOnly);
 assert(!possibleParent('I67','I63') && parents('I63').includes('I67'));
 assert.equal(parents('I171').join(','),'I216');
+assert.equal(parents('I177').join(','),'I218');
+assert.equal(parents('I218').join(','),'I216');
+assert.equal(parents('I165').join(','),'I167,I289');
+assert.equal(by('I177').maiden,'Землякова');
+assert.equal(by('I177').given,'Марина Прокофьевна');
+assert.equal(by('I179').birth,'март 1849');
+for(const i of ['I171','I177','I159','I62','I37'])assert(classify(i,'line').up.has('I216'));
+function localAncestors(id,m){
+ const all=classify(id,m).up;
+ // The shared ancestor occupies the Ivan side, with a shortcut on Prokofiy's side.
+ if(all.has('I218')&&!all.has('I171'))all.delete('I216');
+ return all;
+}
 assert.equal(parents('I203').join(','),'I63');
 assert.equal(parents('I210').join(','),'I68,I159');
 assert.equal(parents('I214').join(','),'I211,I212');
@@ -243,10 +256,23 @@ for(const w of [320,390,600,768,1920]){
   // Separate the two families across generations, even when cards do not
   // occupy the same row. The line view omits collateral households.
   const sides=[['I68','I159'],['I37','I62'],['I171','I108']];
-  for(const id of ['I216',...children('I216')])if(pos(id))assert(pos(id).x<=pos('I171').x,'Семья Семёна '+id);
+  assert.equal(links.filter(f=>f.bridge?.kind==='shared').length,1);
+  assert(pos('I218').x>=pos('I177').x && pos('I218').row===pos('I177').row-1);
+  assert(kin.up.has('I216') && kin.up.has('I218'));
+  const crossLink=links.find(f=>f.bridge?.kind==='shared');
+  const wire=inkRoute(crossLink);
+  assert(wire.includes('wire-gap')&&!wire.includes('NaN'));
+  assert.equal(pos('I216').y,pos('I218').y);
+  const passage=Number(wire.match(/ V([-0-9.]+) Q[-0-9.]+ ([-0-9.]+)/)[2]);
+  assert(passage<pos('I218').y-pos('I218').h/2);
+  for(const [id,p] of positions)if(pos('I216').x<p.x&&p.x<=pos('I218').x)
+   assert(Math.abs(p.y-passage)>p.h/2+12,'Общий предок, пересечение с '+id);
+  for(const a of rails)if(a.right>=pos('I216').x&&a.left<=pos('I218').x)
+   assert(Math.abs(a.rail-passage)>8,'Общий предок, линия рядом с '+a.p);
+  for(const id of ['I216',...children('I216').filter(i=>i!=='I218')])if(pos(id))assert(pos(id).x<=pos('I171').x,'Семья Семёна '+id);
   for(const [a,b] of sides){
-   for(const i of classify(a,m).up)if(pos(i))assert(pos(i).x<=pos(a).x+.01,'Левая граница '+a+' / '+i);
-   for(const i of classify(b,m).up)if(pos(i))assert(pos(i).x>=pos(b).x-.01,'Правая граница '+b+' / '+i);
+   for(const i of localAncestors(a,m))if(pos(i))assert(pos(i).x<=pos(a).x+.01,'Левая граница '+a+' / '+i);
+   for(const i of localAncestors(b,m))if(pos(i))assert(pos(i).x>=pos(b).x-.01,'Правая граница '+b+' / '+i);
   }
   if(m==='all'){
    for(const id of scenes.zem)assert(pos(id).x>=pos('I159').x,'Земляковы '+id);
@@ -265,8 +291,9 @@ for(const w of [320,390,600,768,1920]){
   }
   if(m==='line'){
    for(const f of rails)if(f.p.length===1)assert.equal(pos(f.p[0]).x,pos(f.c[0]).x,'Один родитель '+f.p);
-   assert.equal(pos('I168').x,pos('I165').x);
-   assert.equal(pos('I167').x,pos('I165').x);
+   assert.equal(pos('I168').x,pos('I167').x);
+   assert.equal(pos('I289').x,pos('I165').x);
+   assert.equal(pos('I289').x-pos('I167').x,cardW+42);
    assert.equal(pos('I6').x+pos('I7').x,pos('I13').x+pos('I9').x);
    assert(pos('I107')&&pos('I168'));
    for(const id of ['I180','I222','I176','I177','I175'])assert(pos(id)&&kin.up.has(id),id);
@@ -280,7 +307,7 @@ for(const w of [320,390,600,768,1920]){
     const [l,r]=a.p;
     // A lone parent is centred. That parent's own couple may use
     // half a pitch on the empty side, but cannot enter a sibling branch.
-    const left=classify(l,'line').up,right=classify(r,'line').up;
+    const left=localAncestors(l,'line'),right=localAncestors(r,'line');
     const allowance=left.size&&right.size?0:(cardW+42)/2;
     for(const i of left)assert(pos(i).x<=pos(l).x+allowance);
     for(const i of right)assert(pos(i).x>=pos(r).x-allowance);
@@ -307,7 +334,7 @@ for(const w of [320,390,600,768,1920]){
     const rail=rails.find(a=>a.p.includes(id));
     assert(Math.abs(rail.x-mid(rail.c.map(i=>pos(i).x)))<=.51,'Центр скобки '+id+' / '+w);
    }
-   assert.equal(positions.size,257);
+   assert.equal(positions.size,268);
    for(let id=228;id<=238;id++)assert(pos('I'+id).x>pos('I159').x);
    assert(!positions.has('I244'));
    const filatRails=rails.filter(a=>a.p.includes('I67'));
@@ -361,7 +388,7 @@ for(const w of [320,390,600,768,1920]){
    for(const [child,side] of [['I30',-1],['I10',1],['I34',-1],['I35',1],['I37',-1],['I62',1]]){
     const partner=mates(child)[0];
     const split=(pos(child).x+pos(partner).x)/2;
-    for(const id of classify(child).up)assert(side*(pos(id).x-split)>0,child+' / '+id);
+    for(const id of localAncestors(child,m))assert(side*(pos(id).x-split)>0,child+' / '+id);
    }
    assert(branchesById.get('I62').halves.includes(branchesById.get('I68').name));
    const cousin=pos('I118'),ath=pos('I65'),ivan=pos('I37');

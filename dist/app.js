@@ -71,12 +71,20 @@ const spacingY={base:80,turn:80,extra:80};
 const ordinaryGap=()=>1.22*spacingY.base;
 const rowGap=()=>ordinaryGap()+.82*spacingY.extra;
 const shownParents=id=>parents(id).filter(p=>!by(p).inferred);
+// The routes to Semyon differ by a generation. Render him once, with
+// a separate connector between the two branches on the same display tier.
+function separateZemlyakovs(){
+ return parents('I218').includes('I216') && (mode==='all' || kin.up.has('I171') && kin.up.has('I218'));
+}
+function onCanvas(parent,child){
+ return !(parent==='I216'&&child==='I218'&&separateZemlyakovs());
+}
 function ancestorGrid(){
  const pitch=cardW+42,levels=[[root]],slots=new Map();
  for(let depth=0;depth<levels.length;depth++){
   const next=[];
   for(const id of levels[depth]){
-   const ps=shownParents(id);
+   const ps=shownParents(id).filter(p=>onCanvas(p,id));
    if(!ps.length)continue;
    const pair=[null,null];
    for(const p of ps){
@@ -158,7 +166,7 @@ function layout(){
   edges=lastMap.edges;updateCounts(lastMap.gens);return;
  }
  const home=all?(vis.has(db.start)?db.start:[...vis].find(id=>by(id).branchHome)||root):root;
- const data=db.fams.map(f=>({p:f.parents.filter(i=>vis.has(i)),c:f.children.filter(i=>vis.has(i)),coParentsOnly:f.coParentsOnly,divorced:f.divorced})).filter(f=>f.p.length||f.c.length>1);
+ const data=db.fams.map(f=>({p:f.parents.filter(i=>vis.has(i)),c:f.children.filter(i=>vis.has(i)&&f.parents.every(p=>onCanvas(p,i))),coParentsOnly:f.coParentsOnly,divorced:f.divorced})).filter(f=>f.p.length||f.c.length>1);
  for(const id of vis)if(!of.has(id)){
   const members=[id],u={members,x:0,before:[],after:[]};
   for(const p of members){
@@ -172,7 +180,8 @@ function layout(){
  const ordered=[],seen=new Set(),forks=[];
  const hasInlaws=id=>mates(id).some(i=>parents(i).some(k=>vis.has(k)));
  const outer=(a,b)=>Number(hasInlaws(a))-Number(hasInlaws(b));
- const sibs=id=>sharedSiblings(id).filter(s=>vis.has(s)).sort(outer);
+ const visibleKids=id=>children(id).filter(c=>onCanvas(id,c));
+ const sibs=id=>sharedSiblings(id).filter(s=>vis.has(s)&&parents(id).some(p=>onCanvas(p,id)&&onCanvas(p,s)&&parents(s).includes(p))).sort(outer);
  function put(u,row){u.row=row;u.rank=ordered.length;ordered.push(u)}
  // Keep a sibling's partner on the outer edge, and their children underneath.
  function collateral(id,row,dir){
@@ -180,7 +189,7 @@ function layout(){
   seen.add(u);
   if(u.members.length===2&&u.members[dir<0?1:0]!==id)u.members.reverse();
   put(u,row);
-  for(const c of ids(u.members.flatMap(children)).sort(outer))collateral(c,row+1,dir)
+  for(const c of ids(u.members.flatMap(visibleKids)).sort(outer))collateral(c,row+1,dir)
  }
  function ascend(id,row){
   if(all)for(const b of bridges){
@@ -190,7 +199,7 @@ function layout(){
    for(const q of sibs(b.toId))collateral(q,level,-1);
    collateral(b.toId,level,-1);
   }
-  const first=parents(id).find(p=>vis.has(p));
+  const first=parents(id).find(p=>vis.has(p)&&onCanvas(p,id));
   if(!first)return;
   const u=of.get(first);if(seen.has(u))return;
   seen.add(u);u.direct=true;
@@ -218,7 +227,7 @@ function layout(){
  for(const u of seen)for(const id of u.members){
   ascend(id,u.row-1);
   for(const q of sibs(id))collateral(q,u.row,1);
-  for(const q of children(id))collateral(q,u.row+1,1);
+  for(const q of visibleKids(id))collateral(q,u.row+1,1);
  }
  // The inner coming-down lines sit just before the maternal fork.
  // Order whole subtrees, then apply the same spacing rules on every row.
@@ -415,7 +424,7 @@ function layout(){
   east(5.55,[104,67]);
   // Ivan is the right edge of his father's household. Keep the space
   // above Arina and Arkhip free of Ivan's collateral relatives.
-  const brothersOfIvan=children('I216').filter(id=>id!=='I171').map(id=>Number(id.slice(1)));
+  const brothersOfIvan=visibleKids('I216').filter(id=>id!=='I171').map(id=>Number(id.slice(1)));
   const ivanEdge=edge+6.05;
   run(ivanEdge-brothersOfIvan.length,brothersOfIvan);
   run(ivanEdge,[171,108,107]);
@@ -444,12 +453,12 @@ function layout(){
    return next;
   };
   const mainStart=lateral(lateral(at(62)+.24,190,191),196,197);
-  run(mainStart,[187,186,188,167]);
+  run(mainStart,[187,186,188,167,289]);
   run(middle(187,167),[168,185]);
   run(middle(190,168),[182,183]);run(at(182),[184]);
   const stem=at(167);
-  run(stem-4.85,[189]);run(stem-3.5,[169,206,207,165,166]);
-  run(at(169)-.85,[208,209]);
+  run(stem-2,[189]);run(stem-.75,[169,292,290,291,206,207,165,166]);
+  run(at(169)-1,[208,209,293,294,295]);
   run(at(165)-.75,[204,205,161,162]);
   run(at(161)-2.5,[261,163,262,164]);
   // Bound the entire Gorekin household between Dmitry and Irina's family.
@@ -469,7 +478,10 @@ function layout(){
   run(isay,[180,222,178,179,181]);
   run(middle(180,181)-.5,[176,177]);
   // Use Irina's left boundary at every level of the Zemlyakov branch.
-  run(at(176)-.5,[175,227,229,230,231,228]);
+  run(at(176)-1,[175,227]);
+  run(at(177)+1.2,[296,297,298]);
+  run(middle(177,298),[218,299]);
+  run(at(299)+1.4,[229,230,231,228]);
   run(middle(175,228)-.5,[223,224]);
   run(at(223)-.5,[225,226]);
   run(at(228)-1,[232]);run(at(228)+1,[233]);
@@ -835,7 +847,21 @@ function householdLink(a){
  return '<g class="household '+(guess?'guess':'step')+'"><title>'+title+'</title><path class="halo" d="'+d+'"/><path class="wire" d="'+d+'"/>'+
   '<g class="bond" transform="translate('+cx+' '+y+')"><rect x="'+(-w/2)+'" y="-19" width="'+w+'" height="38" rx="19"/><text y="7" text-anchor="middle">'+title+'</text></g></g>';
 }
+// Leave incoming parent rails alone. Cross only their vertical stems,
+ // with a thin strip of the canvas colour so crossings never look like joins.
+function sharedLink(){
+ const father=pos('I216'),son=pos('I218');
+ const top=son.y-son.h/2,clearance=Math.min(43,rowGap()*.27);
+ const y=top-clearance,x=father.x+cardW/2,r=Math.min(16,clearance*.42);
+ const turn=x+Math.min(cardW*.28,62);
+ const d='M'+x+' '+father.y+' H'+(turn-r)+' Q'+turn+' '+father.y+' '+turn+' '+(father.y-r)+
+  ' V'+(y+r)+' Q'+turn+' '+y+' '+(turn+r)+' '+y+
+  ' H'+(son.x-r)+' Q'+son.x+' '+y+' '+son.x+' '+(y+r)+' V'+top;
+ return '<title>Семён Петрович Земляков → сын Прокофий → дочь Марина</title>'+
+  '<path class="wire-gap" d="'+d+'"/><path class="wire" d="'+d+'"/>';
+}
 function inkRoute(a,ports){
+ if(a.bridge?.kind==='shared')return sharedLink();
  if(a.bridge)return householdLink(a);
  const {d,marks}=branchGeometry(a,ports);
  let out='<path class="halo" d="'+d+'"/><path class="wire" d="'+d+'"/>';
@@ -855,6 +881,9 @@ function inkRoute(a,ports){
 }
 function wires(){
  links=planWires();
+ if(separateZemlyakovs()&&pos('I216')&&pos('I218')){
+  links.push({k:links.length,p:['I218','I216'],c:[],bridge:{kind:'shared',fromId:'I218',toId:'I216',label:'Отец',back:'Сын'}});
+ }
  for(const bridge of bridges){
   const pair=[bridge.fromId,bridge.toId];
   if(pair.every(pos))links.push({k:links.length,p:pair,c:[],bridge});
@@ -912,7 +941,7 @@ function emphasize(group){
  light(ids,groups);
  if(group==='direct'){
   light(ids,new Set());
-  $('#traced').innerHTML=links.map(f=>{const keep=f.p.concat(f.c).filter(i=>ids.has(i));return f.p.some(i=>ids.has(i))&&f.c.some(i=>ids.has(i))?inkRoute(f,keep):''}).join('')
+  $('#traced').innerHTML=links.map(f=>{const keep=f.p.concat(f.c).filter(i=>ids.has(i));return (f.bridge?.kind==='shared' ? keep.length===2 : f.p.some(i=>ids.has(i))&&f.c.some(i=>ids.has(i)))?inkRoute(f,keep):''}).join('')
  }
 }
 for(const btn of $$('[data-group-view]')){
@@ -1030,7 +1059,7 @@ function visitBranch(id){
 // These shortcuts only move the camera. The complete canvas stays intact.
 const scenes={
  foma:['I182','I183','I168','I190','I196','I167','I202'],
- zem:['I225','I226','I223','I224','I175','I227','I176','I177','I178','I179','I180','I181','I222','I159'],
+ zem:['I218','I296','I297','I298','I299','I225','I226','I223','I224','I175','I227','I176','I177','I178','I179','I180','I181','I222','I159'],
  ivans:['I116','I122','I109','I107'],
  archip:['I107','I108','I109','I110','I111','I112','I113','I127','I128','I172'],
  babkin:['I107','I108','I171','I67','I104','I105','I106','I103'],
@@ -1084,6 +1113,7 @@ function branchMenu(){
  '<section class="kin-lead"><strong>Стариковы · Старяковы</strong><p>В метриках Александры и Василия мать записана как Параскева Васильева. Её родители Василий Стариков и Ирина Землякова обвенчались в 1889 году.</p>'+
  jump('I62','Прасковья · жена Ивана','В девичестве Старикова')+
  jump('I68','Василий и Ирина','Венчание № 39 в 1889 году')+
+ jump('I167','Никифор Стариков и Марья Моисеевна','Семья в ревизиях 1834, 1850 и 1858 годов')+
  jump('I165','Филипп Никифорович','Дмитрий в ревизиях 1850 и 1858 годов.')+'</section>'+
  '<section class="kin-lead"><strong>Горекины · семья Иустинии</strong>'+
  jump('I162','Иустиния и Дмитрий Стариковы','Родители Василия · семейная реконструкция')+
@@ -1091,6 +1121,9 @@ function branchMenu(){
  jump('I275','Ермолай Евтеевич','Тихон и Ананий в 1811 и 1816 годах')+'</section>'+
  '<section class="kin-lead"><strong>Земляковы · семья Ирины Исаевны</strong>'+
  jump('I180','Исай Земляков и Екатерина','Родители Ирины · семейная версия')+
+ jump('I177','Марина и Савелий Земляковы','Венчание 1844 года и рождение Никифора')+
+ jump('I218','Прокофий Семёнович','Отец Марины · брат Ивана')+
+ jump('I216','Семён Петрович','Общий предок по двум линиям Земляковых')+
  jump('I175','Герасим и Ирина','Родители Савелия · ревизии 1816 и 1834 годов')+
  jump('I223','Михаил и Улита','Родители Герасима · ревизия 1795 года')+
   jump('I228','Лаврентий Земляков','Сыновья Иван и Евтей · дворы 62 и 63')+
@@ -1116,6 +1149,11 @@ function draw(){
  const text=cardText(p);
  const detail=[label,p.reconstructed,branchesById.get(id).legend||(branchesById.get(id).name?'Ветвь '+branchesById.get(id).name:'Ветвь не установлена'),missingMiddle(p),subtitle,years,p.memorial,p.inferred?'Предположение по отчеству':'',kindText(id)].filter(Boolean).join(', ');
  html+='<div data-id="'+id+'" class="node '+type+(p.inferred||p.hypothesis?' inferred':'')+(p.memorial?' remembrance':'')+(!p.given&&!p.surname?' unknown':'')+'" style="'+branchesById.get(id).style+';left:'+x+'px"><button class="person '+(p.sex==='F'?'f ':'')+(active?'root':'')+'" data-person="'+id+'" aria-label="'+esc(detail)+'" title="'+esc(detail)+'">'+avatar(p)+'<span class="txt">'+text+'</span>'+branchLabel(id)+compactLabel(p)+(p.inferred?'<span class="assumed" aria-label="Предположение по отчеству">?</span>':'')+'</button>';
+ if(separateZemlyakovs()&&pos('I216')&&pos('I218')&&(id==='I216'||id==='I218')){
+  const target=id==='I216'?'I218':'I216';
+  const label=id==='I216'?'Сын · Прокофий →':'← Отец · Семён';
+  html+='<button class="kin-jump" data-locate="'+target+'" title="Перейти на другую сторону дерева · '+esc(full(by(target)))+'">'+label+'</button>';
+ }
  if(peers.length)html+='<button class="peers" data-peers="'+id+'" title="Показать братьев и сестёр" aria-label="Братья и сёстры — '+esc(nick(p))+'">'+icon('people')+peers.length+'</button>';
  html+='</div>'
  }
